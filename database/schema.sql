@@ -184,7 +184,7 @@ CREATE TABLE IF NOT EXISTS asset_assignments (
     responsive_letter_nas BOOLEAN NOT NULL DEFAULT FALSE,
     notes TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
+
     CONSTRAINT fk_assignment_computer
         FOREIGN KEY (computer_id) REFERENCES computers(id)
         ON UPDATE CASCADE ON DELETE CASCADE,
@@ -196,4 +196,120 @@ CREATE TABLE IF NOT EXISTS asset_assignments (
     CONSTRAINT fk_assignment_employee
         FOREIGN KEY (employee_id) REFERENCES employees(id)
         ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+USE it_asset_hub;
+
+CREATE TABLE IF NOT EXISTS printer_pins (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    pin_code VARCHAR(20) NOT NULL UNIQUE,
+    plant_id INT NOT NULL,
+    current_employee_id INT NULL,
+    allow_color_p2 BOOLEAN NOT NULL DEFAULT FALSE,
+    allow_color_p3 BOOLEAN NOT NULL DEFAULT FALSE,
+    status ENUM('ASSIGNED', 'AVAILABLE', 'DISABLED') NOT NULL DEFAULT 'AVAILABLE',
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_pin_plant
+        FOREIGN KEY (plant_id) REFERENCES plants(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+
+    CONSTRAINT fk_pin_employee
+        FOREIGN KEY (current_employee_id) REFERENCES employees(id)
+        ON UPDATE CASCADE ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS printer_pin_assignments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    printer_pin_id INT NOT NULL,
+    employee_id INT NOT NULL,
+    assigned_date DATE NOT NULL,
+    released_date DATE NULL,
+    is_current BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_pin_history_pin
+        FOREIGN KEY (printer_pin_id) REFERENCES printer_pins(id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+
+    CONSTRAINT fk_pin_history_employee
+        FOREIGN KEY (employee_id) REFERENCES employees(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS servers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    hostname VARCHAR(100) NOT NULL UNIQUE,
+    ip_address VARCHAR(45),
+    mac_address VARCHAR(30),
+    brand VARCHAR(60),
+    model VARCHAR(100),
+    serial_number VARCHAR(100) UNIQUE,
+    operating_system VARCHAR(100),
+    ram_gb INT,
+    processor VARCHAR(120),
+    storage_capacity VARCHAR(100),
+    server_role_and_apps TEXT NOT NULL,
+    plant_id INT NOT NULL,
+    status ENUM('ONLINE', 'MAINTENANCE', 'REBOOT_REQUIRED', 'OFFLINE', 'DECOMMISSIONED') NOT NULL DEFAULT 'ONLINE',
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_server_plant
+        FOREIGN KEY (plant_id) REFERENCES plants(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS server_backup_schedules (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    server_id INT NOT NULL,
+    drive_or_unit VARCHAR(100) NOT NULL,
+    frequency ENUM('DAILY', 'WEEKLY', 'MONTHLY') NOT NULL,
+    default_backup_time ENUM('FULL', 'INCREMENTAL', 'PARTIAL') NOT NULL DEFAULT 'INCREMENTAL',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    notes VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_schedule_server
+        FOREIGN KEY (server_id) REFERENCES servers(id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS server_backup_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    server_id INT NOT NULL,
+    backup_date DATETIME NOT NULL,
+    week_number INT NOT NULL,
+    tape_name VARCHAR(80) NOT NULL,
+    tape_number VARCHAR(50) NOT NULL,
+    drive_or_unit VARCHAR(100) NOT NULL,
+    backup_type ENUM('FULL', 'INCREMENTAL', 'PARTIAL') NOT NULL,
+    state ENUM('SUCCESS', 'WARNING', 'FAILED') NOT NULL DEFAULT 'SUCCESS',
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_backup_log_server
+        FOREIGN KEY (server_id) REFERENCES servers(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS server_weekly_updates (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    server_id INT NOT NULL,
+    year INT NOT NULL,
+    week_number INT NOT NULL,
+    maintenance_date DATE NOT NULL,
+    traffic_light_status ENUM('GREEN', 'YELLOW', 'RED') NOT NULL DEFAULT 'GREEN',
+    performed_by VARCHAR(100),
+    notes VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uk_server_year_week (server_id, year, week_number),
+
+    CONSTRAINT fk_weekly_update_server
+        FOREIGN KEY (server_id) REFERENCES servers(id)
+        ON UPDATE CASCADE ON DELETE CASCADE
 );
