@@ -313,3 +313,123 @@ CREATE TABLE IF NOT EXISTS server_weekly_updates (
         FOREIGN KEY (server_id) REFERENCES servers(id)
         ON UPDATE CASCADE ON DELETE CASCADE
 );
+
+USE it_asset_hub;
+
+CREATE TABLE IF NOT EXISTS employee_movements (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT NOT NULL,
+    movement_type ENUM('HIRE', 'LEAVE') NOT NULL,
+    movement_date DATE NOT NULL,
+    backup_completed_pc BOOLEAN NOT NULL DEFAULT FALSE,
+    backup_completed_mailbox BOOLEAN NOT NULL DEFAULT FALSE,
+    backup_date_pc DATETIME NULL,
+    backup_date_mailbox DATETIME NULL,
+    account_revoked_windows BOOLEAN NOT NULL DEFAULT FALSE,
+    account_revoked_sap BOOLEAN NOT NULL DEFAULT FALSE,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_movement_employee
+        FOREIGN KEY (employee_id) REFERENCES employees(id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS computer_delivery_checklists (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    computer_id INT NOT NULL,
+    employee_id INT NOT NULL,
+    delivery_scenario ENUM('NEW_COMPUTER', 'COMPUTER_CHANGE', 'REASSIGNED_EX_EMPLOYEE', 'REASSIGNED_EX_INTERN') NOT NULL DEFAULT 'NEW_COMPUTER',
+
+    step2_local_user_created BOOLEAN NOT NULL DEFAULT FALSE,
+    step2_bitlocker_registered BOOLEAN NOT NULL DEFAULT FALSE,
+    step2_domain_joined BOOLEAN NOT NULL DEFAULT FALSE,
+    step2_hostname_nomenclature BOOLEAN NOT NULL DEFAULT FALSE,
+    step2_windows_updates_100 BOOLEAN NOT NULL DEFAULT FALSE,
+
+    step3_eset_antivirus BOOLEAN NOT NULL DEFAULT FALSE,
+    step3_7zip BOOLEAN NOT NULL DEFAULT FALSE,
+    step3_cisco_secure_client BOOLEAN NOT NULL DEFAULT FALSE,
+    step3_teamviewer BOOLEAN NOT NULL DEFAULT FALSE,
+    step3_chrome BOOLEAN NOT NULL DEFAULT FALSE,
+    step3_sap BOOLEAN NOT NULL DEFAULT FALSE,
+    step3_adobe_reader BOOLEAN NOT NULL DEFAULT FALSE,
+    step3_minitab BOOLEAN NOT NULL DEFAULT FALSE,
+    step3_foxit_reader BOOLEAN NOT NULL DEFAULT FALSE,
+
+    step4_vpn_configured BOOLEAN NOT NULL DEFAULT FALSE,
+    step4_sap_configured BOOLEAN NOT NULL DEFAULT FALSE,
+    step4_printer_drivers BOOLEAN NOT NULL DEFAULT FALSE,
+    step4_printers_added BOOLEAN NOT NULL DEFAULT FALSE,
+    step4_security_pins BOOLEAN NOT NULL DEFAULT FALSE,
+
+    step5_ad_group_moved BOOLEAN NOT NULL DEFAULT FALSE,
+    step5_responsive_created BOOLEAN NOT NULL DEFAULT FALSE,
+    step5_responsive_scanned_nas BOOLEAN NOT NULL DEFAULT FALSE,
+
+    overall_status ENUM('IN_PROGRESS', 'COMPLETED') NOT NULL DEFAULT 'IN_PROGRESS',
+    completed_at DATETIME NULL,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    
+    CONSTRAINT fk_checklist_computer
+        FOREIGN KEY (computer_id) REFERENCES computers(id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+
+    CONSTRAINT fk_checklist_employee
+        FOREIGN KEY (employee_id) REFERENCES employees(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS equipment_maintenance (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    equipment_type ENUM('COMPUTER', 'PRINTER') NOT NULL,
+    computer_id INT NULL,
+    printer_id INT NULL,
+    maintenance_category ENUM('PREVENTIVE', 'CORRECTIVE', 'UPGRADE') NOT NULL DEFAULT 'PREVENTIVE',
+    maintenance_date DATETIME NOT NULL,
+    description TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_maint_computer
+        FOREIGN KEY (computer_id) REFERENCES computers(id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+
+    CONSTRAINT fk_maint_printer
+        FOREIGN KEY (printer_id) REFERENCES printers(id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS asset_destruction (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    item_name VARCHAR(150) NOT NULL,
+    item_type ENUM('COMPUTER', 'PRINTER', 'MOBILE_DEVICE', 'MONITOR', 'PERIPHERAL', 'NETWORK_EQUIPMENT', 'ACCESORY', 'OTHER') NOT NULL,
+    brand VARCHAR(60),
+    model VARCHAR(100),
+    serial_number VARCHAR(100) null,
+    computer_id INT NULL,
+    printer_id INT NULL,
+    mobile_device_id INT NULL,
+    plant_id INT NOT NULL,
+    reason ENUM('OBSOLETE', 'IRREPARABLE_DAMAGE', 'END_OF_LIFE', 'OTHER') NOT NULL DEFAULT 'IRREPARABLE_DAMAGE',
+    status ENUM('PENDING_DESTRUCTION', 'DESTROYED') NOT NULL DEFAULT 'PENDING_DESTRUCTION',
+    destruction_date DATE NULL,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_destruction_plant
+        FOREIGN KEY (plant_id) REFERENCES plants(id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+
+    CONSTRAINT fk_destruction_computer
+        FOREIGN KEY (computer_id) REFERENCES computers(id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+
+    CONSTRAINT fk_destruction_printer
+        FOREIGN KEY (printer_id) REFERENCES printers(id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+
+    CONSTRAINT fk_destruction_mobile
+        FOREIGN KEY (mobile_device_id) REFERENCES mobile_devices(id)
+        ON UPDATE CASCADE ON DELETE SET NULL
+);
