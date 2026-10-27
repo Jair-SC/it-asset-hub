@@ -2,10 +2,16 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 const pool = require('./config/db');
+const catalogRoutes = require('./routes/catalogRoutes');
+const employeeRoutes = require('./routes/employeeRoutes');
+const computerRoutes = require('./routes/computerRoutes');
+
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+//Diagnostico
 app.get('/api/health', async (req, res) => {
     try{
         const [plants] = await pool.query('SELECT id, code, name, country, city FROM plants');
@@ -23,6 +29,10 @@ app.get('/api/health', async (req, res) => {
         });
     }
 });
+
+app.use('/api/catalogs', catalogRoutes);
+app.use('/api/employees', employeeRoutes);
+app.use('/api/computers', computerRoutes);
 
 const PORT = process.env.PORT || 3005;
 

@@ -381,7 +381,7 @@ CREATE TABLE IF NOT EXISTS computer_delivery_checklists (
         ON UPDATE CASCADE ON DELETE RESTRICT
 );
 
-CREATE TABLE IF NOT EXISTS equipment_maintenance (
+CREATE TABLE IF NOT EXISTS equipment_maintenances (
     id INT AUTO_INCREMENT PRIMARY KEY,
     equipment_type ENUM('COMPUTER', 'PRINTER') NOT NULL,
     computer_id INT NULL,
