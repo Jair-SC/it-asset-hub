@@ -6,6 +6,7 @@ const catalogRoutes = require('./routes/catalogRoutes');
 const employeeRoutes = require('./routes/employeeRoutes');
 const computerRoutes = require('./routes/computerRoutes');
 const checklistRoutes = require('./routes/checklistRoutes');
+const operationRoutes = require('./routes/operationRoutes');
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.use('/api/catalogs', catalogRoutes);
 app.use('/api/employees', employeeRoutes);
 app.use('/api/computers', computerRoutes);
 app.use('/api/checklists', checklistRoutes);
+app.use('/api/operations', operationRoutes);
 
 const PORT = process.env.PORT || 3005;
 
