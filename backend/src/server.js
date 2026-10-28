@@ -5,6 +5,7 @@ const pool = require('./config/db');
 const catalogRoutes = require('./routes/catalogRoutes');
 const employeeRoutes = require('./routes/employeeRoutes');
 const computerRoutes = require('./routes/computerRoutes');
+const checklistRoutes = require('./routes/checklistRoutes');
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.get('/api/health', async (req, res) => {
 app.use('/api/catalogs', catalogRoutes);
 app.use('/api/employees', employeeRoutes);
 app.use('/api/computers', computerRoutes);
+app.use('/api/checklists', checklistRoutes);
 
 const PORT = process.env.PORT || 3005;
 
