@@ -8,6 +8,7 @@ const computerRoutes = require('./routes/computerRoutes');
 const checklistRoutes = require('./routes/checklistRoutes');
 const operationRoutes = require('./routes/operationRoutes');
 const deviceRoutes = require('./routes/deviceRoutes');
+const serverRoutes = require('./routes/serverRoutes');
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use('/api/computers', computerRoutes);
 app.use('/api/checklists', checklistRoutes);
 app.use('/api/operations', operationRoutes);
 app.use('/api/devices', deviceRoutes);
+app.use('/api/servers', serverRoutes);
 
 const PORT = process.env.PORT || 3005;
 
