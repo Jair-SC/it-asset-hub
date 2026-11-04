@@ -4,8 +4,11 @@ import {
     UserMinus,
     Search,
     CheckCircle2,
+    LayoutGrid,
+    Table as TableIcon,
     X
 } from 'lucide-react';
+import PaginationBar from './PaginationBar';
 
 const API_BASE_URL = 'http://localhost:3005/api';
 
@@ -33,33 +36,35 @@ export default function EmployeesModule() {
     const [departments, setDepartments] = useState(FALLBACK_DEPARTMENTS);
 
     const [activeSubTab, setActiveSubTab] = useState('directory');
+    const [viewMode, setViewMode] = useState('table');
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [searchTerm, setSearchTerm] = useState('');
+
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(25);
 
     const [showHireModal, setShowHireModal] = useState(false);
     const [leaveModalEmployee, setLeaveModalEmployee] = useState(null);
 
     const [hireForm, setHireForm] = useState({
-        employee_number: '',
         full_name: '',
-        email: '',
-        job_title: '',
         employee_type: 'EMPLOYEE',
+        job_title: '',
         plant_id: 1,
         department_id: 1,
+        windows_account: '',
+        email: '',
+        sap_account: '',
         hire_date: new Date().toISOString().split('T')[0],
-        processed_by: 'IT Engineer',
         notes: '',
     });
 
     const [leaveForm, setLeaveForm] = useState({
         termination_date: new Date().toISOString().split('T')[0],
-        requires_backup: true,
         backup_completed_pc: false,
         backup_completed_mailbox: false,
         account_revoked_windows: true,
         account_revoked_sap: true,
-        processed_by: 'IT Engineer',
         notes: '',
     });
 
@@ -101,12 +106,18 @@ export default function EmployeesModule() {
         const q = searchTerm.toLowerCase();
         return (
             emp.full_name?.toLowerCase().includes(q) ||
-            emp.employee_number?.toLowerCase().includes(q) ||
+            emp.sap_account?.toLowerCase().includes(q) ||
+            emp.windows_account?.toLowerCase().includes(q) ||
             emp.email?.toLowerCase().includes(q) ||
             emp.department_name?.toLowerCase().includes(q) ||
             emp.job_title?.toLowerCase().includes(q)
         );
     });
+
+    const paginatedEmployees = filteredEmployees.slice(
+        (currentPage - 1) * pageSize,
+        currentPage * pageSize
+    );
 
     const handleHireSubmit = async (e) => {
         e.preventDefault();
@@ -175,18 +186,15 @@ export default function EmployeesModule() {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-5">
             <div className="bg-white border-2 border-blue-200 rounded-xl p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div>
                     <div className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider mb-0.5">
-                        Gestión del capital humano
+                        Departamento de TI
                     </div>
                     <h2 className="text-xl font-bold text-[#0B192C]">
-                        Lista de empleados
+                        Lista de empleados y control de movimientos
                     </h2>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                        Registrar altas, bajas y respaldos realizados.
-                    </p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -195,8 +203,11 @@ export default function EmployeesModule() {
                         <input
                             type="text"
                             value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder="Buscar por nombre, nómina, área..."
+                            onChange={(e) => {
+                                setSearchTerm(e.target.value);
+                                setCurrentPage(1);
+                            }}
+                            placeholder="Buscar por nombre, usuario SAP, área..."
                             className="w-full pl-10 pr-4 py-2.5 text-xs font-medium bg-[#F4F8FD] border-2 border-blue-200 rounded-xl focus:outline-none focus:border-[#1D4ED8] focus:bg-white text-slate-900 transition-colors"
                         />
                     </div>
@@ -211,7 +222,7 @@ export default function EmployeesModule() {
                 </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white border-2 border-slate-300/80 rounded-xl">
                     <button
                         onClick={() => setActiveSubTab('directory')}
@@ -234,116 +245,240 @@ export default function EmployeesModule() {
                 </div>
 
                 {activeSubTab === 'directory' && (
-                    <div className="flex items-center gap-1.5 p-1 bg-white border-2 border-slate-300/80 rounded-xl">
-                        {[
-                            { id: 'ALL', label: 'Todos' },
-                            { id: 'ACTIVE', label: 'Activos' },
-                            { id: 'INTERN', label: 'Practicantes (PRAC)' },
-                            { id: 'INACTIVE', label: 'Bajas (ex-empleados)' },
-                        ].map((f) => (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1.5 p-1 bg-white border-2 border-slate-300/80 rounded-xl">
+                            {[
+                                { id: 'ALL', label: 'Todos' },
+                                { id: 'ACTIVE', label: 'Activos' },
+                                { id: 'INTERN', label: 'Practicantes (PRAC)' },
+                                { id: 'INACTIVE', label: 'Bajas (ex-empleados)' },
+                            ].map((f) => (
+                                <button
+                                    key={f.id}
+                                    onClick={() => {
+                                        setStatusFilter(f.id);
+                                        setCurrentPage(1);
+                                    }}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 active:scale-95 cursor-pointer ${statusFilter === f.id
+                                            ? 'bg-[#0B192C] text-white'
+                                            : 'text-slate-600 hover:bg-slate-100'
+                                        }`}
+                                >
+                                    {f.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="flex items-center gap-1 p-1 bg-white border-2 border-slate-300/80 rounded-xl">
                             <button
-                                key={f.id}
-                                onClick={() => setStatusFilter(f.id)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 active:scale-95 cursor-pointer ${statusFilter === f.id
-                                        ? 'bg-[#1D4ED8] text-white'
-                                        : 'text-slate-600 hover:bg-[#EEF4FB]'
+                                onClick={() => setViewMode('table')}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'table'
+                                        ? 'bg-[#0B192C] text-white'
+                                        : 'text-slate-600 hover:bg-slate-100'
                                     }`}
                             >
-                                {f.label}
+                                <TableIcon className="w-3.5 h-3.5" />
+                                Tabla
                             </button>
-                        ))}
+                            <button
+                                onClick={() => setViewMode('cards')}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'cards'
+                                        ? 'bg-[#0B192C] text-white'
+                                        : 'text-slate-600 hover:bg-slate-100'
+                                    }`}
+                            >
+                                <LayoutGrid className="w-3.5 h-3.5" />
+                                Fichas
+                            </button>
+                        </div>
                     </div>
                 )}
             </div>
 
             {activeSubTab === 'directory' ? (
                 <div className="space-y-4">
-                    {filteredEmployees.length === 0 ? (
+                    {paginatedEmployees.length === 0 ? (
                         <div className="bg-white border-2 border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
                             No se encontraron empleados con ese criterio.
                         </div>
+                    ) : viewMode === 'table' ? (
+                        <div className="bg-white border-2 border-slate-300 rounded-xl shadow-xs overflow-hidden">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left border-collapse whitespace-nowrap">
+                                    <thead>
+                                        <tr className="bg-[#0B192C] text-white text-xs">
+                                            <th className="py-3.5 px-4 font-semibold">Nombre completo</th>
+                                            <th className="py-3.5 px-4 font-semibold">Tipo</th>
+                                            <th className="py-3.5 px-4 font-semibold">Usuario SAP</th>
+                                            <th className="py-3.5 px-4 font-semibold">Cuenta Windows</th>
+                                            <th className="py-3.5 px-4 font-semibold">Correo electrónico</th>
+                                            <th className="py-3.5 px-4 font-semibold">Planta / departamento</th>
+                                            <th className="py-3.5 px-4 font-semibold">Puesto</th>
+                                            <th className="py-3.5 px-4 font-semibold">Ingreso</th>
+                                            <th className="py-3.5 px-4 font-semibold">Estado</th>
+                                            <th className="py-3.5 px-4 font-semibold text-right">Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-200 text-xs">
+                                        {paginatedEmployees.map((emp) => {
+                                            const active = isEmployeeActive(emp);
+                                            return (
+                                                <tr key={emp.id} className="hover:bg-[#F0F7FF] transition-colors">
+                                                    <td className="py-3 px-4 font-bold text-[#0B192C]">{emp.full_name}</td>
+                                                    <td className="py-3 px-4">
+                                                        <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1D4ED8] font-bold">
+                                                            {emp.employee_type === 'INTERN' ? 'PRAC' : 'EMP'}
+                                                        </span>
+                                                    </td>
+                                                    <td className="py-3 px-4 font-mono font-bold text-[#1D4ED8]">
+                                                        {emp.sap_account || '—'}
+                                                    </td>
+                                                    <td className="py-3 px-4 font-mono text-slate-700">
+                                                        {emp.windows_account || '—'}
+                                                    </td>
+                                                    <td className="py-3 px-4 font-mono text-slate-600">
+                                                        {emp.email || '—'}
+                                                    </td>
+                                                    <td className="py-3 px-4 text-slate-800">
+                                                        {emp.plant_name} · <strong>{emp.department_name}</strong>
+                                                    </td>
+                                                    <td className="py-3 px-4 text-slate-700">{emp.job_title || 'General'}</td>
+                                                    <td className="py-3 px-4 font-mono text-slate-700">
+                                                        {emp.hire_date ? String(emp.hire_date).split('T')[0] : 'N/A'}
+                                                    </td>
+                                                    <td className="py-3 px-4">
+                                                        {active ? (
+                                                            <span className="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold">
+                                                                Activo
+                                                            </span>
+                                                        ) : (
+                                                            <span className="px-2.5 py-1 rounded-md bg-red-50 border border-red-300 text-red-800 font-bold">
+                                                                Baja
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-3 px-4 text-right">
+                                                        {active && (
+                                                            <button
+                                                                onClick={() => {
+                                                                    setLeaveModalEmployee(emp);
+                                                                    setLeaveForm({
+                                                                        termination_date: new Date().toISOString().split('T')[0],
+                                                                        backup_completed_pc: false,
+                                                                        backup_completed_mailbox: false,
+                                                                        account_revoked_windows: true,
+                                                                        account_revoked_sap: true,
+                                                                        notes: '',
+                                                                    });
+                                                                }}
+                                                                className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold active:scale-95 transition-all cursor-pointer"
+                                                            >
+                                                                Dar de baja
+                                                            </button>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     ) : (
-                        filteredEmployees.map((emp) => {
-                            const active = isEmployeeActive(emp);
-                            return (
-                                <div
-                                    key={emp.id}
-                                    className="bg-white border-2 border-slate-300/90 hover:border-blue-400 rounded-xl shadow-xs overflow-hidden transition-all"
-                                >
-                                    <div className="bg-[#0B192C] text-white px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-9 h-9 rounded-lg bg-blue-500/20 border border-sky-400/40 flex items-center justify-center font-bold text-sky-300 text-xs shrink-0">
-                                                {emp.employee_type === 'INTERN' ? 'PRAC' : 'EMP'}
-                                            </div>
-                                            <div>
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="text-base font-bold text-white">{emp.full_name}</span>
-                                                    <span className="text-xs font-mono text-sky-300">
-                                                        · Nómina: {emp.employee_number || 'S/N'}
-                                                    </span>
+                        <div className="space-y-4">
+                            {paginatedEmployees.map((emp) => {
+                                const active = isEmployeeActive(emp);
+                                return (
+                                    <div
+                                        key={emp.id}
+                                        className="bg-white border-2 border-slate-300/90 hover:border-blue-400 rounded-xl shadow-xs overflow-hidden transition-all"
+                                    >
+                                        <div className="bg-[#0B192C] text-white px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-9 h-9 rounded-lg bg-blue-500/20 border border-sky-400/40 flex items-center justify-center font-bold text-sky-300 text-xs shrink-0">
+                                                    {emp.employee_type === 'INTERN' ? 'PRAC' : 'EMP'}
                                                 </div>
-                                                <div className="text-xs text-slate-300 mt-0.5">
-                                                    Puesto: <strong className="text-white">{emp.job_title || 'General'}</strong> · Correo:{' '}
-                                                    <span className="font-mono">{emp.email || 'Sin correo'}</span>
+                                                <div>
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="text-base font-bold text-white">{emp.full_name}</span>
+                                                        <span className="text-xs font-mono text-sky-300">
+                                                            · Usuario SAP: {emp.sap_account || 'No asignado'}
+                                                        </span>
+                                                        {emp.windows_account && (
+                                                            <span className="text-xs font-mono text-slate-300">
+                                                                · Windows: {emp.windows_account}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className="text-xs text-slate-300 mt-0.5">
+                                                        Puesto: <strong className="text-white">{emp.job_title || 'General'}</strong> · Correo:{' '}
+                                                        <span className="font-mono">{emp.email || 'Sin correo'}</span>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
 
-                                        <div className="flex items-center gap-2.5">
-                                            <div className="px-3 py-1 rounded-lg bg-white/10 border border-white/20 text-xs font-bold">
-                                                {active ? (
-                                                    <span className="text-emerald-300">Estado: activo</span>
-                                                ) : (
-                                                    <span className="text-red-300">
-                                                        Baja ({emp.termination_date ? String(emp.termination_date).split('T')[0] : 'registrada'})
-                                                    </span>
+                                            <div className="flex items-center gap-2.5">
+                                                <div className="px-3 py-1 rounded-lg bg-white/10 border border-white/20 text-xs font-bold">
+                                                    {active ? (
+                                                        <span className="text-emerald-300">Estado: activo</span>
+                                                    ) : (
+                                                        <span className="text-red-300">
+                                                            Baja ({emp.termination_date ? String(emp.termination_date).split('T')[0] : 'registrada'})
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                {active && (
+                                                    <button
+                                                        onClick={() => {
+                                                            setLeaveModalEmployee(emp);
+                                                            setLeaveForm({
+                                                                termination_date: new Date().toISOString().split('T')[0],
+                                                                backup_completed_pc: false,
+                                                                backup_completed_mailbox: false,
+                                                                account_revoked_windows: true,
+                                                                account_revoked_sap: true,
+                                                                notes: '',
+                                                            });
+                                                        }}
+                                                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold active:scale-95 transition-all cursor-pointer"
+                                                    >
+                                                        <UserMinus className="w-3.5 h-3.5" />
+                                                        Dar de baja
+                                                    </button>
                                                 )}
                                             </div>
+                                        </div>
 
-                                            {active && (
-                                                <button
-                                                    onClick={() => {
-                                                        setLeaveModalEmployee(emp);
-                                                        setLeaveForm({
-                                                            termination_date: new Date().toISOString().split('T')[0],
-                                                            requires_backup: true,
-                                                            backup_completed_pc: false,
-                                                            backup_completed_mailbox: false,
-                                                            account_revoked_windows: true,
-                                                            account_revoked_sap: true,
-                                                            processed_by: 'IT Engineer',
-                                                            notes: '',
-                                                        });
-                                                    }}
-                                                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold active:scale-95 transition-all cursor-pointer"
-                                                >
-                                                    <UserMinus className="w-3.5 h-3.5" />
-                                                    Dar de baja
-                                                </button>
-                                            )}
+                                        <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 bg-white text-xs">
+                                            <div className="p-3.5 rounded-xl bg-[#F4F8FD] border border-blue-200/80">
+                                                <span className="text-slate-500 block mb-0.5">Planta y ubicación:</span>
+                                                <strong className="text-[#0B192C] text-sm">{emp.plant_name}</strong>
+                                            </div>
+                                            <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200">
+                                                <span className="text-slate-500 block mb-0.5">Departamento / área:</span>
+                                                <strong className="text-slate-900 text-sm">{emp.department_name}</strong>
+                                            </div>
+                                            <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200">
+                                                <span className="text-slate-500 block mb-0.5">Fecha de ingreso:</span>
+                                                <strong className="text-slate-900 font-mono text-sm">
+                                                    {emp.hire_date ? String(emp.hire_date).split('T')[0] : 'N/A'}
+                                                </strong>
+                                            </div>
                                         </div>
                                     </div>
-
-                                    <div className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 bg-white text-xs">
-                                        <div className="p-3.5 rounded-xl bg-[#F4F8FD] border border-blue-200/80">
-                                            <span className="text-slate-500 block mb-0.5">Planta y ubicación:</span>
-                                            <strong className="text-[#0B192C] text-sm">{emp.plant_name}</strong>
-                                        </div>
-                                        <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200">
-                                            <span className="text-slate-500 block mb-0.5">Departamento / área:</span>
-                                            <strong className="text-slate-900 text-sm">{emp.department_name}</strong>
-                                        </div>
-                                        <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200">
-                                            <span className="text-slate-500 block mb-0.5">Fecha de ingreso:</span>
-                                            <strong className="text-slate-900 font-mono text-sm">
-                                                {emp.hire_date ? String(emp.hire_date).split('T')[0] : 'N/A'}
-                                            </strong>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })
+                                );
+                            })}
+                        </div>
                     )}
+
+                    <PaginationBar
+                        currentPage={currentPage}
+                        totalItems={filteredEmployees.length}
+                        pageSize={pageSize}
+                        onPageChange={setCurrentPage}
+                        onPageSizeChange={setPageSize}
+                    />
                 </div>
             ) : (
                 <div className="space-y-4">
@@ -371,8 +506,7 @@ export default function EmployeesModule() {
                                     Fecha movimiento:{' '}
                                     <strong className="text-white">
                                         {String(mov.movement_date).split('T')[0]}
-                                    </strong>{' '}
-                                    · Procesó: {mov.processed_by || 'TI'}
+                                    </strong>
                                 </div>
                             </div>
 
@@ -478,7 +612,7 @@ export default function EmployeesModule() {
 
             {showHireModal && (
                 <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
-                    <div className="bg-white border-2 border-blue-200 rounded-xl max-w-xl w-full p-6 shadow-xl">
+                    <div className="bg-white border-2 border-blue-200 rounded-xl max-w-xl w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
                         <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
                             <h3 className="text-base font-bold text-[#0B192C]">
                                 Registrar alta de empleado o practicante
@@ -498,17 +632,38 @@ export default function EmployeesModule() {
                                     required
                                     value={hireForm.full_name}
                                     onChange={(e) => setHireForm({ ...hireForm, full_name: e.target.value })}
-                                    placeholder="Ej. Carlos Mendoza"
+                                    placeholder="Ej. Jair Martínez"
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none"
                                 />
                             </div>
 
                             <div>
-                                <label className="block font-semibold text-slate-700 mb-1">Número de nómina</label>
+                                <label className="block font-semibold text-slate-700 mb-1">Usuario de SAP</label>
                                 <input
-                                    value={hireForm.employee_number}
-                                    onChange={(e) => setHireForm({ ...hireForm, employee_number: e.target.value })}
-                                    placeholder="Ej. EMP-1002"
+                                    value={hireForm.sap_account}
+                                    onChange={(e) => setHireForm({ ...hireForm, sap_account: e.target.value })}
+                                    placeholder="Ej. MARTINEZ_J"
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono focus:border-[#1D4ED8] focus:outline-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Cuenta de Windows</label>
+                                <input
+                                    value={hireForm.windows_account}
+                                    onChange={(e) => setHireForm({ ...hireForm, windows_account: e.target.value })}
+                                    placeholder="Ej. jair.martinez"
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono focus:border-[#1D4ED8] focus:outline-none"
+                                />
+                            </div>
+
+                            <div className="sm:col-span-2">
+                                <label className="block font-semibold text-slate-700 mb-1">Correo electrónico</label>
+                                <input
+                                    type="email"
+                                    value={hireForm.email}
+                                    onChange={(e) => setHireForm({ ...hireForm, email: e.target.value })}
+                                    placeholder="Ej. jair.martinez@flexitech.com"
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none"
                                 />
                             </div>
@@ -524,6 +679,16 @@ export default function EmployeesModule() {
                                     <option value="INTERN">Practicante (PRAC)</option>
                                     <option value="CONTRACTOR">Contratista externo</option>
                                 </select>
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Puesto o cargo</label>
+                                <input
+                                    value={hireForm.job_title}
+                                    onChange={(e) => setHireForm({ ...hireForm, job_title: e.target.value })}
+                                    placeholder="Ej. IT Engineer"
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none"
+                                />
                             </div>
 
                             <div>
@@ -554,16 +719,6 @@ export default function EmployeesModule() {
                                         </option>
                                     ))}
                                 </select>
-                            </div>
-
-                            <div>
-                                <label className="block font-semibold text-slate-700 mb-1">Puesto o cargo</label>
-                                <input
-                                    value={hireForm.job_title}
-                                    onChange={(e) => setHireForm({ ...hireForm, job_title: e.target.value })}
-                                    placeholder="Ej. IT Engineer"
-                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none"
-                                />
                             </div>
 
                             <div>

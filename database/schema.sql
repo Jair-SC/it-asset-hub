@@ -433,3 +433,19 @@ CREATE TABLE IF NOT EXISTS asset_destruction (
         FOREIGN KEY (mobile_device_id) REFERENCES mobile_devices(id)
         ON UPDATE CASCADE ON DELETE SET NULL
 );
+
+USE it_asset_hub;
+
+CREATE TABLE IF NOT EXISTS system_users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    full_name VARCHAR(120) NOT NULL,
+    email VARCHAR(120) NOT NULL UNIQUE,
+    role ENUM('ADMIN', 'TECHNICIAN', 'AUDITOR') NOT NULL DEFAULT 'ADMIN',
+    password_hash VARCHAR(255) NOT NULL,
+    totp_secret VARCHAR(120) NULL,
+    totp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    last_login DATETIME NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
