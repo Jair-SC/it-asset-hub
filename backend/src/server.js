@@ -1,7 +1,9 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 require('dotenv').config();
 const pool = require('./config/db');
+
 const catalogRoutes = require('./routes/catalogRoutes');
 const employeeRoutes = require('./routes/employeeRoutes');
 const computerRoutes = require('./routes/computerRoutes');
@@ -12,29 +14,25 @@ const serverRoutes = require('./routes/serverRoutes');
 const authRoutes = require('./routes/authRoutes');
 
 const app = express();
+const PORT = process.env.PORT || 3005;
 
 app.use(cors());
 app.use(express.json());
 
-//Diagnostico
 app.get('/api/health', async (req, res) => {
-    try{
-        const [plants] = await pool.query('SELECT id, code, name, country, city FROM plants');
-        res.status(200).json({
+    try {
+        const [rows] = await pool.query('SELECT 1 + 1 AS solution');
+        res.json({
             status: 'OK',
-            message: 'Servidor Backend y MySQL conectados correctamente',
-            plants_in_db: plants
+            message: 'Servidor Backend IT Asset Hub activo',
+            db_connection: rows[0].solution === 2 ? 'Conectado a MySQL exitosamente' : 'Error'
         });
-    }catch (error){
-        console.error('Error al conectar con MySQL', error.message);
-        res.status(500).json({
-            status: 'ERROR',
-            message: 'No se pudo conectar a la base de datos MySQL',
-            error: error.message
-        });
+    } catch (error) {
+        res.status(500).json({ status: 'ERROR', error: error.message });
     }
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/catalogs', catalogRoutes);
 app.use('/api/employees', employeeRoutes);
 app.use('/api/computers', computerRoutes);
@@ -42,13 +40,17 @@ app.use('/api/checklists', checklistRoutes);
 app.use('/api/operations', operationRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/servers', serverRoutes);
-app.use('/api/auth', authRoutes);
 
-const PORT = process.env.PORT || 3005;
+const frontendDistPath = path.join(__dirname, '../../frontend/dist');
+app.use(express.static(frontendDistPath));
 
-app.listen(PORT, () => {
-    console.log('============================================================');
-    console.log(`Servidor Backend corriendo en: http:localhost:${PORT}`);
-    console.log(`Prueba la conexión en http://localhost:${PORT}/api/health`);
-    console.log('============================================================');
+app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api')) {
+        return res.sendFile(path.join(frontendDistPath, 'index.html'));
+    }
+    next();
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor en produccion escuchando en todas las interfaces de red en el puerto ${PORT}`);
 });
