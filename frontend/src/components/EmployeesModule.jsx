@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import PaginationBar from './PaginationBar';
 
-const API_BASE_URL = 'http://localhost:3005/api';
+const API_BASE_URL = `http://${window.location.hostname}:3005/api`;
 
 const FALLBACK_PLANTS = [
     { id: 1, code: 'MX-P2', name: 'Planta 2', country: 'MX', city: 'San Luis Potosí' },

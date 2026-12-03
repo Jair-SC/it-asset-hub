@@ -6,7 +6,7 @@ import {
     X
 } from 'lucide-react';
 
-const API_BASE_URL = 'http://localhost:3005/api';
+const API_BASE_URL = `http://${window.location.hostname}:3005/api`;
 
 const STEP_GROUPS = [
     {

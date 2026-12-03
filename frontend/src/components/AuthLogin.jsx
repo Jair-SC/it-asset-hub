@@ -13,7 +13,7 @@ import {
     AlertCircle
 } from 'lucide-react';
 
-const API_BASE_URL = 'http://localhost:3005/api';
+const API_BASE_URL = `http://${window.location.hostname}:3005/api`;
 
 export default function AuthLogin({ onLoginSuccess }) {
     const [mode, setMode] = useState('LOGIN');

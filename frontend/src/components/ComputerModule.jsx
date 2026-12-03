@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Html5Qrcode } from "html5-qrcode";
 
-const API_BASE_URL = "http://localhost:3005/api";
+const API_BASE_URL = `http://${window.location.hostname}:3005/api`;
 
 function parseLaptopQrData(rawText) {
     const clean = (rawText || "").trim();

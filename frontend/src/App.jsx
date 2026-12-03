@@ -24,7 +24,7 @@ import OperationsModule from './components/OperationsModule';
 import UsersManagementModule from './components/UsersManagementModule';
 import AuthLogin from './components/AuthLogin';
 
-const API_BASE_URL = 'http://localhost:3005/api';
+const API_BASE_URL = `http://${window.location.hostname}:3005/api`;
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => {

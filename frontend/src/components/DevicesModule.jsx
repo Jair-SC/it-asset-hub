@@ -10,7 +10,7 @@ import {
     X
 } from 'lucide-react';
 
-const API_BASE_URL = 'http://localhost:3005/api';
+const API_BASE_URL = `http://${window.location.hostname}:3005/api`;
 
 export default function DevicesModule({ section = 'mobiles' }) {
     const currentUser = JSON.parse(localStorage.getItem('it_hub_user') || '{}');
