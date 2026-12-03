@@ -303,17 +303,14 @@ export default function AuthLogin({ onLoginSuccess }) {
                     {mode === 'LOGIN' && (
                         <form onSubmit={handleLoginSubmit} className="space-y-4">
                             <div>
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
-                                    Acceso restringido a personal autorizado
-                                </span>
-                                <h2 className="text-base font-extrabold text-slate-900 mt-0.5">
-                                    Iniciar sesión en el sistema
+                                <h2 className="text-[20px] font-bold uppercase tracking-wider text-blue-700">
+                                    INICIO DE SESIÓN
                                 </h2>
                             </div>
 
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                                    Usuario o correo corporativo
+                                    Usuario o correo
                                 </label>
                                 <div className="relative">
                                     <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -358,7 +355,7 @@ export default function AuthLogin({ onLoginSuccess }) {
                                 className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
                             >
                                 <ShieldCheck className="w-4 h-4" />
-                                <span>{submitting ? 'Verificando credenciales...' : 'Continuar a verificación 2FA'}</span>
+                                <span>{submitting ? 'Verificando credenciales...' : 'Iniciar sesión'}</span>
                             </button>
                         </form>
                     )}

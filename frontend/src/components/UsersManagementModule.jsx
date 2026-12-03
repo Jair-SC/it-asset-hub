@@ -191,7 +191,7 @@ export default function UsersManagementModule() {
                 <div className="bg-white border-2 border-blue-200 rounded-xl p-4">
                     <div className="flex items-center gap-2 font-bold text-sm text-[#0B192C] mb-1">
                         <ShieldCheck className="w-4 h-4 text-[#1D4ED8]" />
-                        Rol: Full privilegios (ADMIN)
+                        Full privilegios (ADMIN)
                     </div>
                     <p className="text-slate-600 leading-relaxed">
                         Acceso total al portal: puede registrar nuevas computadoras, dispositivos móviles, impresoras y servidores, además de administrar usuarios y realizar todas las operaciones.
@@ -201,7 +201,7 @@ export default function UsersManagementModule() {
                 <div className="bg-white border-2 border-slate-300 rounded-xl p-4">
                     <div className="flex items-center gap-2 font-bold text-sm text-[#0B192C] mb-1">
                         <Users className="w-4 h-4 text-sky-600" />
-                        Rol: Técnico (TECHNICIAN)
+                        Técnico (TECHNICIAN)
                     </div>
                     <p className="text-slate-600 leading-relaxed">
                         Acceso operativo: puede hacer todo en el portal excepto registrar nuevas computadoras, registrar dispositivos móviles, registrar impresoras y registrar servidores.
@@ -255,7 +255,7 @@ export default function UsersManagementModule() {
                                                 onChange={(e) => handleRoleChange(u.id, e.target.value)}
                                                 className="px-3 py-1.5 rounded-lg border-2 border-blue-200 bg-[#F4F8FD] font-bold text-[#0B192C] focus:outline-none focus:border-[#1D4ED8] cursor-pointer"
                                             >
-                                                <option value="ADMIN">Full privilegios (Admin)</option>
+                                                <option value="ADMIN">Administrador</option>
                                                 <option value="TECHNICIAN">Técnico</option>
                                             </select>
                                         </td>
@@ -398,8 +398,8 @@ export default function UsersManagementModule() {
                                     onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none bg-white font-semibold"
                                 >
-                                    <option value="TECHNICIAN">Técnico (Operación diaria sin alta de equipos/servidores)</option>
-                                    <option value="ADMIN">Full privilegios (Administrador total)</option>
+                                    <option value="TECHNICIAN">Técnico</option>
+                                    <option value="ADMIN">Administrador</option>
                                 </select>
                             </div>
 

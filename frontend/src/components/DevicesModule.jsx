@@ -518,7 +518,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                 </div>
 
                                 <div>
-                                    <label className="block font-semibold text-slate-700 mb-1">IMEI (si es celular)</label>
+                                    <label className="block font-semibold text-slate-700 mb-1">IMEI</label>
                                     <input
                                         value={mobileForm.imei}
                                         onChange={(e) => setMobileForm({ ...mobileForm, imei: e.target.value })}
