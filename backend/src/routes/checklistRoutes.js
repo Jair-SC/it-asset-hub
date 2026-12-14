@@ -1,14 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const {
-    getAllChecklists,
-    createChecklist,
-    updateChecklistSteps
-} = require('../controllers/checklistController');
+const checklistController = require('../controllers/checklistController');
 
-router.get('/', getAllChecklists);
-router.post('/', createChecklist);
-router.put('/:id', updateChecklistSteps);
-router.put('/:id/steps', updateChecklistSteps);
+router.get('/', checklistController.getAllChecklists);
+router.post('/', checklistController.createChecklist);
+router.put('/:id', checklistController.updateChecklist);
 
 module.exports = router;

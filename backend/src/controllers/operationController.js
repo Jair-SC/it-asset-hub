@@ -1,128 +1,108 @@
 const pool = require('../config/db');
 
-//Control y conteo de mantenimientos (obtener hisotorial)
-const getMaintenances = async (req, res) => {
-    try{
-        const sql = `
-            SELECT
-                m.id,
-                m.equipment_type,
-                m.computer_id,
-                m.printer_id,
-                COALESCE(c.hostname, pr.name) AS equipment_name,
-                COALESCE(c.serial_number, pr.serial_number) AS serial_number,
-                COALESCE(c.brand, pr.brand) AS brand,
-                COALESCE(c.model, pr.model) AS model,
-                m.maintenance_category,
-                m.maintenance_date,
-                m.description,
-                m.created_at
-            FROM equipment_maintenances m
-            LEFT JOIN computers c ON m.computer_id = c.id
-            LEFT JOIN printers pr ON m.printer_id = pr.id
-            ORDER BY m.maintenance_date DESC, m.id DESC
-        `;
-        const [rows] = await pool.query(sql);
-        res.status(200).json(rows);
-    } catch(error){
-        res.status(500).json({
-            message: 'Error al obtener los mantenimientos',
-            error: error.message
-        });
+const emptyToNull = (val) => (val === undefined || val === null || String(val).trim() === '' ? null : val);
+
+exports.getAllMaintenances = async (req, res) => {
+    try {
+        const [rows] = await pool.query(`
+      SELECT
+        em.*,
+        c.hostname AS computer_hostname,
+        c.serial_number AS computer_serial,
+        pr.name AS printer_name,
+        pr.serial_number AS printer_serial
+      FROM equipment_maintenances em
+      LEFT JOIN computers c ON c.id = em.computer_id
+      LEFT JOIN printers pr ON pr.id = em.printer_id
+      ORDER BY em.maintenance_date DESC, em.id DESC
+    `);
+        res.json(rows);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
     }
 };
 
-//Registrar un nuevo mantenimiento
-const createMaintenance = async (req, res) => {
-    try{
+exports.createMaintenance = async (req, res) => {
+    try {
         const {
             equipment_type,
             computer_id,
             printer_id,
             maintenance_category,
             maintenance_date,
-            description
+            description,
         } = req.body;
-        if(!equipment_type || !description){
-            return res.status(400).json({
-                message: 'El tipo de equipo y la descripción del mantenimiento son obligatorios'
-            });
-        }
-        if(equipment_type === 'COMPUTER' && !computer_id){
-            return res.statuts(400).json({
-                message: 'Debes indicar el printer_id'
-            })
-        }
-        if(equipment_type === 'PRINTER' && !printer_id){
-            return res.status(400).json({
-                message: 'Debes de indicar el printer_id'
-            });
-        }
-        const effectiveDate = maintenance_date || new Date();
+
         const [result] = await pool.query(
             `INSERT INTO equipment_maintenances (
-                equipment_type, computer_id, printer_id, maintenance_category, maintenance_date, description
-            ) VALUES (?, ?, ?, ?, ?, ?)`,
+        equipment_type, computer_id, printer_id, maintenance_category, maintenance_date, description
+      ) VALUES (?, ?, ?, ?, ?, ?)`,
             [
-                equipment_type,
-                equipment_type === 'COMPUTER' ? computer_id : null,
-                equipment_type === 'PRINTER' ? printer_id : null,
+                equipment_type || 'COMPUTER',
+                equipment_type === 'COMPUTER' ? emptyToNull(computer_id) : null,
+                equipment_type === 'PRINTER' ? emptyToNull(printer_id) : null,
                 maintenance_category || 'PREVENTIVE',
-                effectiveDate,
-                description.trim()
+                maintenance_date,
+                description,
             ]
         );
-        res.status(201).json({
-            message: 'Mantenimiento registrado correctamente. El conteo del equipo se actualizó',
-            maintenance_id: result.insertId
-        })
-    } catch(error){
-        res.status(500).json({
-            message: 'Error al registrar el mantenimiento',
-            error: error.message
-        });
+        res.status(201).json({ id: result.insertId, message: 'Mantenimiento registrado' });
+    } catch (error) {
+        res.status(400).json({ error: error.message });
     }
 };
 
-//Obtener lista de objetos en destrucción
-const getDestructions = async (req, res) => {
+exports.updateMaintenance = async (req, res) => {
     try {
-        const sql = `
-            SELECT
-                ad.id,
-                ad.item_name,
-                ad.item_type,
-                ad.brand,
-                ad.model,
-                ad.serial_number,
-                ad.computer_id,
-                ad.printer_id,
-                ad.mobile_device_id,
-                ad.plant_id,
-                p.name AS plant_name,
-                ad.reason,
-                ad.status,
-                ad.destruction_date,
-                ad.notes,
-                ad.created_at
-            FROM asset_destructions ad
-            INNER JOIN plants p ON ad.plant_id = p.id
-            ORDER BY ad.id DESC
-        `;
-        const [rows] = await pool.query(sql);
-        res.status(200).json(rows);
-    } catch(error){
-        res.status(500).json({
-            message: 'Error al obtener el control de destrucción',
-            error: error.message
-        });
+        const { id } = req.params;
+        const {
+            equipment_type,
+            computer_id,
+            printer_id,
+            maintenance_category,
+            maintenance_date,
+            description,
+        } = req.body;
+
+        await pool.query(
+            `UPDATE equipment_maintenances SET
+        equipment_type = ?, computer_id = ?, printer_id = ?,
+        maintenance_category = ?, maintenance_date = ?, description = ?
+      WHERE id = ?`,
+            [
+                equipment_type || 'COMPUTER',
+                equipment_type === 'COMPUTER' ? emptyToNull(computer_id) : null,
+                equipment_type === 'PRINTER' ? emptyToNull(printer_id) : null,
+                maintenance_category || 'PREVENTIVE',
+                maintenance_date,
+                description,
+                id,
+            ]
+        );
+        res.json({ message: 'Mantenimiento actualizado' });
+    } catch (error) {
+        res.status(400).json({ error: error.message });
     }
 };
 
-//Regitrsra un objeto en la lista de destrucción o actualizar estado
-const createDestruction = async (req, res) => {
-    const connection = await pool.getConnection();
-    try{
+exports.getAllDestructions = async (req, res) => {
+    try {
+        const [rows] = await pool.query(`
+      SELECT d.*, p.name AS plant_name
+      FROM asset_destructions d
+      JOIN plants p ON p.id = d.plant_id
+      ORDER BY d.id DESC
+    `);
+        res.json(rows);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+};
+
+exports.createDestruction = async (req, res) => {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
         const {
             item_name,
             item_type,
@@ -136,72 +116,158 @@ const createDestruction = async (req, res) => {
             reason,
             status,
             destruction_date,
-            notes
-        } = req.body
-        if(!item_name || !item_type || !plant_id) {
-            return res.status(400).json({
-                message: 'Nombre del objeto, tipo y planta son obligatorios'
-            });
-        }
-        await connection.beginTransaction();
-        const [result] = await connection.query(
+            notes,
+        } = req.body;
+
+        const compId = emptyToNull(computer_id);
+        const prnId = emptyToNull(printer_id);
+        const mobId = emptyToNull(mobile_device_id);
+        const finalStatus = status || 'PENDING_DESTRUCTION';
+
+        const [result] = await conn.query(
             `INSERT INTO asset_destructions (
-            item_name, item_type, brand, model, serial_number, computer_id, printer_id,
-            mobile_device_id, plant_id, reason, status, destruction_date, notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        item_name, item_type, brand, model, serial_number,
+        computer_id, printer_id, mobile_device_id, plant_id,
+        reason, status, destruction_date, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
-                item_name.trim(),
-                item_type,
-                brand || null,
-                model || null,
-                serial_number || null,
-                computer_id || null,
-                printer_id || null,
-                mobile_device_id || null,
+                item_name,
+                item_type || 'OTHER',
+                emptyToNull(brand),
+                emptyToNull(model),
+                emptyToNull(serial_number),
+                compId,
+                prnId,
+                mobId,
                 plant_id,
                 reason || 'IRREPARABLE_DAMAGE',
-                status || 'PENDING_DESTRUCTION',
-                destruction_date || null,
-                notes || null
+                finalStatus,
+                emptyToNull(destruction_date),
+                emptyToNull(notes),
             ]
         );
-        const targetInventoryStatus = status === 'DESTROYED' ? 'DESTROYED' : 'FOR_DESTRUCTION';
-        if(computer_id){
-            await connection.query(
-                `UPDATE computers SET status = ?, current_employee_id = NULL WHERE id ?`,
-                [targetInventoryStatus, computer_id]
-            );
+
+        const linkedStatus = finalStatus === 'DESTROYED' ? 'DESTROYED' : 'FOR_DESTRUCTION';
+        if (compId) {
+            await conn.query('UPDATE computers SET status = ?, current_employee_id = NULL WHERE id = ?', [linkedStatus, compId]);
         }
-        if(printer_id){
-            await connection.query(
-                `UPDATE printers SET status = 'FOR_DESTRUCTION' WHERE id = ?`, [printer_id]
-            );
+        if (mobId) {
+            await conn.query('UPDATE mobile_devices SET status = ?, current_employee_id = NULL WHERE id = ?', [linkedStatus, mobId]);
         }
-        if(mobile_device_id){
-            await connection.query(
-                `UPDATE mobile_devices SET status = ?, current_employee_id = NULL WHERE id = ?`,
-                [targetInventoryStatus, mobile_device_id]
-            );
+        if (prnId) {
+            await conn.query(`UPDATE printers SET status = 'FOR_DESTRUCTION' WHERE id = ?`, [prnId]);
         }
-        await connection.commit();
-        res.status(201).json({
-            message: 'Registrado en control de destrucción exitosamente',
-            destruction_id: result.insertId
-        });
-    } catch(error){
-        await connection.rollback();
-        res.status(500).json({
-            message: 'Error al registrar objeto en control de destrucción',
-            error: error.message
-        });
+
+        await conn.commit();
+        res.status(201).json({ id: result.insertId, message: 'Registro para destrucción guardado' });
+    } catch (error) {
+        await conn.rollback();
+        res.status(400).json({ error: error.message });
     } finally {
-        connection.release();
+        conn.release();
     }
 };
 
-module.exports = {
-    getMaintenances,
-    createDestruction,
-    getDestructions,
-    createMaintenance
+exports.updateDestruction = async (req, res) => {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+        const { id } = req.params;
+        const {
+            item_name,
+            item_type,
+            brand,
+            model,
+            serial_number,
+            computer_id,
+            printer_id,
+            mobile_device_id,
+            plant_id,
+            reason,
+            status,
+            destruction_date,
+            notes,
+        } = req.body;
+
+        const compId = emptyToNull(computer_id);
+        const prnId = emptyToNull(printer_id);
+        const mobId = emptyToNull(mobile_device_id);
+        const finalStatus = status || 'PENDING_DESTRUCTION';
+
+        await conn.query(
+            `UPDATE asset_destructions SET
+        item_name = ?, item_type = ?, brand = ?, model = ?, serial_number = ?,
+        computer_id = ?, printer_id = ?, mobile_device_id = ?, plant_id = ?,
+        reason = ?, status = ?, destruction_date = ?, notes = ?
+      WHERE id = ?`,
+            [
+                item_name,
+                item_type || 'OTHER',
+                emptyToNull(brand),
+                emptyToNull(model),
+                emptyToNull(serial_number),
+                compId,
+                prnId,
+                mobId,
+                plant_id,
+                reason || 'IRREPARABLE_DAMAGE',
+                finalStatus,
+                emptyToNull(destruction_date),
+                emptyToNull(notes),
+                id,
+            ]
+        );
+
+        const linkedStatus = finalStatus === 'DESTROYED' ? 'DESTROYED' : 'FOR_DESTRUCTION';
+        if (compId) {
+            await conn.query('UPDATE computers SET status = ?, current_employee_id = NULL WHERE id = ?', [linkedStatus, compId]);
+        }
+        if (mobId) {
+            await conn.query('UPDATE mobile_devices SET status = ?, current_employee_id = NULL WHERE id = ?', [linkedStatus, mobId]);
+        }
+        if (prnId) {
+            await conn.query(`UPDATE printers SET status = 'FOR_DESTRUCTION' WHERE id = ?`, [prnId]);
+        }
+
+        await conn.commit();
+        res.json({ message: 'Registro de destrucción actualizado' });
+    } catch (error) {
+        await conn.rollback();
+        res.status(400).json({ error: error.message });
+    } finally {
+        conn.release();
+    }
+};
+
+exports.completeDestruction = async (req, res) => {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+        const { id } = req.params;
+        const { destruction_date, notes } = req.body;
+
+        const [rows] = await conn.query('SELECT computer_id, mobile_device_id FROM asset_destructions WHERE id = ?', [id]);
+
+        await conn.query(
+            `UPDATE asset_destructions
+       SET status = 'DESTROYED', destruction_date = COALESCE(?, CURDATE()), notes = ?
+       WHERE id = ?`,
+            [emptyToNull(destruction_date), emptyToNull(notes), id]
+        );
+
+        if (rows[0]?.computer_id) {
+            await conn.query(`UPDATE computers SET status = 'DESTROYED', current_employee_id = NULL WHERE id = ?`, [rows[0].computer_id]);
+        }
+        if (rows[0]?.mobile_device_id) {
+            await conn.query(`UPDATE mobile_devices SET status = 'DESTROYED', current_employee_id = NULL WHERE id = ?`, [rows[0].mobile_device_id]);
+        }
+
+        await conn.commit();
+        res.json({ message: 'Destrucción física confirmada' });
+    } catch (error) {
+        await conn.rollback();
+        res.status(400).json({ error: error.message });
+    } finally {
+        conn.release();
+    }
 };

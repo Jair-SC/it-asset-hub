@@ -2,17 +2,20 @@ const express = require('express');
 const router = express.Router();
 const deviceController = require('../controllers/deviceController');
 
-//Impresoras
-router.get('/printers', deviceController.getPrinters);
+router.get('/mobiles', deviceController.getAllMobiles);
+router.post('/mobiles', deviceController.createMobile);
+router.put('/mobiles/:id', deviceController.updateMobile);
+router.post('/mobiles/:id/assign', deviceController.assignMobile);
+router.get('/mobiles/:id/history', deviceController.getMobileHistory);
+
+router.get('/printers', deviceController.getAllPrinters);
 router.post('/printers', deviceController.createPrinter);
+router.put('/printers/:id', deviceController.updatePrinter);
 
-//PINs
-router.get('/pins', deviceController.getPrinterPins);
-router.post('/pins', deviceController.createPrinterPin);
-router.post('/pins/:id/assign', deviceController.assignPrinterPin);
-
-//Celulares
-router.get('/mobiles', deviceController.getMobileDevices);
-router.post('/mobiles', deviceController.createMobileDevice);
+router.get('/pins', deviceController.getAllPins);
+router.post('/pins', deviceController.createPin);
+router.put('/pins/:id', deviceController.updatePin);
+router.post('/pins/:id/assign', deviceController.assignPin);
+router.get('/pins/:id/history', deviceController.getPinHistory);
 
 module.exports = router;

@@ -3,6 +3,7 @@ import {
     ClipboardCheck,
     Plus,
     CheckCircle2,
+    Pencil,
     X
 } from 'lucide-react';
 
@@ -57,9 +58,10 @@ export default function ChecklistsModule() {
     const [checklists, setChecklists] = useState([]);
     const [computers, setComputers] = useState([]);
     const [employees, setEmployees] = useState([]);
-    const [showCreateModal, setShowCreateModal] = useState(false);
+    const [showModal, setShowModal] = useState(false);
+    const [editingChecklist, setEditingChecklist] = useState(null);
 
-    const [newForm, setNewForm] = useState({
+    const [formState, setFormState] = useState({
         computer_id: '',
         employee_id: '',
         delivery_scenario: 'NEW_COMPUTER',
@@ -76,8 +78,8 @@ export default function ChecklistsModule() {
             if (chkRes.ok) setChecklists(await chkRes.json());
             if (compRes.ok) setComputers(await compRes.json());
             if (empRes.ok) setEmployees(await empRes.json());
-        } catch (err) {
-            console.error('Error al cargar checklists:', err);
+        } catch {
+            return;
         }
     };
 
@@ -85,23 +87,61 @@ export default function ChecklistsModule() {
         loadData();
     }, []);
 
-    const handleCreateChecklist = async (e) => {
+    const handleOpenCreate = () => {
+        setEditingChecklist(null);
+        setFormState({
+            computer_id: '',
+            employee_id: '',
+            delivery_scenario: 'NEW_COMPUTER',
+            notes: '',
+        });
+        setShowModal(true);
+    };
+
+    const handleOpenEdit = (chk) => {
+        setEditingChecklist(chk);
+        setFormState({
+            computer_id: String(chk.computer_id || ''),
+            employee_id: String(chk.employee_id || ''),
+            delivery_scenario: chk.delivery_scenario || 'NEW_COMPUTER',
+            notes: chk.notes || '',
+        });
+        setShowModal(true);
+    };
+
+    const handleSaveChecklist = async (e) => {
         e.preventDefault();
         try {
-            const res = await fetch(`${API_BASE_URL}/checklists`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ...newForm,
-                    computer_id: Number(newForm.computer_id),
-                    employee_id: Number(newForm.employee_id),
-                }),
-            });
-            if (res.ok) await loadData();
-        } catch (err) {
-            console.error('Error al crear checklist:', err);
+            if (editingChecklist) {
+                const res = await fetch(`${API_BASE_URL}/checklists/${editingChecklist.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...editingChecklist,
+                        computer_id: Number(formState.computer_id),
+                        employee_id: Number(formState.employee_id),
+                        delivery_scenario: formState.delivery_scenario,
+                        notes: formState.notes,
+                    }),
+                });
+                if (res.ok) await loadData();
+            } else {
+                const res = await fetch(`${API_BASE_URL}/checklists`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...formState,
+                        computer_id: Number(formState.computer_id),
+                        employee_id: Number(formState.employee_id),
+                    }),
+                });
+                if (res.ok) await loadData();
+            }
+        } catch {
+            return;
         }
-        setShowCreateModal(false);
+        setShowModal(false);
+        setEditingChecklist(null);
     };
 
     const handleToggleStep = async (chk, key) => {
@@ -137,8 +177,8 @@ export default function ChecklistsModule() {
                 await loadData();
                 return;
             }
-        } catch (err) {
-            console.error('Error al actualizar checklist:', err);
+        } catch {
+            return;
         }
         setChecklists(checklists.map((c) => (c.id === chk.id ? updated : c)));
     };
@@ -155,15 +195,18 @@ export default function ChecklistsModule() {
             <div className="bg-white border-2 border-blue-200 rounded-xl p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div>
                     <div className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider mb-0.5">
-                        Departamento de TI
+                        Estandarización de preparación de equipos
                     </div>
                     <h2 className="text-xl font-bold text-[#0B192C]">
-                        Checklists de entrega de equipos
+                        Checklists de entrega de computadoras
                     </h2>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                        Control interactivo paso a paso de configuración de sistema, software, accesos y responsiva en NAS.
+                    </p>
                 </div>
 
                 <button
-                    onClick={() => setShowCreateModal(true)}
+                    onClick={handleOpenCreate}
                     className="flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-[#1D4ED8] rounded-xl hover:bg-[#1E40AF] active:scale-95 transition-all cursor-pointer whitespace-nowrap"
                 >
                     <Plus className="w-4 h-4" />
@@ -202,7 +245,7 @@ export default function ChecklistsModule() {
                                     </div>
                                 </div>
 
-                                <div>
+                                <div className="flex items-center gap-2">
                                     {chk.overall_status === 'COMPLETED' ? (
                                         <span className="px-3.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold">
                                             Estado: completado
@@ -212,69 +255,87 @@ export default function ChecklistsModule() {
                                             Estado: en progreso
                                         </span>
                                     )}
+                                    <button
+                                        onClick={() => handleOpenEdit(chk)}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold cursor-pointer"
+                                    >
+                                        <Pencil className="w-3.5 h-3.5" />
+                                        Editar
+                                    </button>
                                 </div>
                             </div>
 
-                            <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 bg-white text-xs">
-                                {STEP_GROUPS.map((group) => (
-                                    <div
-                                        key={group.title}
-                                        className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2.5"
-                                    >
-                                        <div className="font-bold text-[#0B192C] border-b border-slate-200 pb-2">
-                                            {group.title}
-                                        </div>
-                                        <div className="space-y-2">
-                                            {group.items.map((item) => {
-                                                const checked = Boolean(chk[item.key]);
-                                                return (
-                                                    <button
-                                                        key={item.key}
-                                                        onClick={() => handleToggleStep(chk, item.key)}
-                                                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-left transition-all active:scale-95 cursor-pointer ${checked
-                                                                ? 'bg-blue-50/90 border-blue-300 text-[#0B192C] font-semibold'
-                                                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                                                            }`}
-                                                    >
-                                                        <span>{item.label}</span>
-                                                        <CheckCircle2
-                                                            className={`w-4 h-4 shrink-0 ml-2 ${checked ? 'text-[#1D4ED8]' : 'text-slate-300'
+                            <div className="p-5 space-y-4 bg-white text-xs">
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                    {STEP_GROUPS.map((group) => (
+                                        <div
+                                            key={group.title}
+                                            className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2.5"
+                                        >
+                                            <div className="font-bold text-[#0B192C] border-b border-slate-200 pb-2">
+                                                {group.title}
+                                            </div>
+                                            <div className="space-y-2">
+                                                {group.items.map((item) => {
+                                                    const checked = Boolean(chk[item.key]);
+                                                    return (
+                                                        <button
+                                                            key={item.key}
+                                                            onClick={() => handleToggleStep(chk, item.key)}
+                                                            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-left transition-all active:scale-95 cursor-pointer ${checked
+                                                                    ? 'bg-blue-50/90 border-blue-300 text-[#0B192C] font-semibold'
+                                                                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                                                                 }`}
-                                                        />
-                                                    </button>
-                                                );
-                                            })}
+                                                        >
+                                                            <span>{item.label}</span>
+                                                            <CheckCircle2
+                                                                className={`w-4 h-4 shrink-0 ml-2 ${checked ? 'text-[#1D4ED8]' : 'text-slate-300'
+                                                                    }`}
+                                                            />
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
                                         </div>
+                                    ))}
+                                </div>
+
+                                {chk.notes && (
+                                    <div className="p-3 rounded-lg bg-[#F4F8FD] border border-blue-200/80 text-slate-700">
+                                        <strong>Observaciones:</strong> {chk.notes}
                                     </div>
-                                ))}
+                                )}
                             </div>
                         </div>
                     ))
                 )}
             </div>
 
-            {showCreateModal && (
+            {showModal && (
                 <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
                     <div className="bg-white border-2 border-blue-200 rounded-xl max-w-lg w-full p-6 shadow-xl">
                         <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
                             <h3 className="text-base font-bold text-[#0B192C]">
-                                Iniciar nuevo checklist de entrega
+                                {editingChecklist ? 'Editar datos del checklist' : 'Iniciar nuevo checklist de entrega'}
                             </h3>
                             <button
-                                onClick={() => setShowCreateModal(false)}
+                                onClick={() => {
+                                    setShowModal(false);
+                                    setEditingChecklist(null);
+                                }}
                                 className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleCreateChecklist} className="space-y-4 text-xs">
+                        <form onSubmit={handleSaveChecklist} className="space-y-4 text-xs">
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Computadora *</label>
                                 <select
                                     required
-                                    value={newForm.computer_id}
-                                    onChange={(e) => setNewForm({ ...newForm, computer_id: e.target.value })}
+                                    value={formState.computer_id}
+                                    onChange={(e) => setFormState({ ...formState, computer_id: e.target.value })}
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
                                 >
                                     <option value="">-- Seleccionar computadora --</option>
@@ -290,8 +351,8 @@ export default function ChecklistsModule() {
                                 <label className="block font-semibold text-slate-700 mb-1">Empleado que recibe *</label>
                                 <select
                                     required
-                                    value={newForm.employee_id}
-                                    onChange={(e) => setNewForm({ ...newForm, employee_id: e.target.value })}
+                                    value={formState.employee_id}
+                                    onChange={(e) => setFormState({ ...formState, employee_id: e.target.value })}
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
                                 >
                                     <option value="">-- Seleccionar empleado --</option>
@@ -306,8 +367,8 @@ export default function ChecklistsModule() {
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Escenario de entrega *</label>
                                 <select
-                                    value={newForm.delivery_scenario}
-                                    onChange={(e) => setNewForm({ ...newForm, delivery_scenario: e.target.value })}
+                                    value={formState.delivery_scenario}
+                                    onChange={(e) => setFormState({ ...formState, delivery_scenario: e.target.value })}
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
                                 >
                                     <option value="NEW_COMPUTER">Equipo nuevo</option>
@@ -317,10 +378,24 @@ export default function ChecklistsModule() {
                                 </select>
                             </div>
 
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Notas u observaciones</label>
+                                <textarea
+                                    rows={2}
+                                    value={formState.notes}
+                                    onChange={(e) => setFormState({ ...formState, notes: e.target.value })}
+                                    placeholder="Software adicional solicitado, comentarios de la entrega..."
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                />
+                            </div>
+
                             <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
                                 <button
                                     type="button"
-                                    onClick={() => setShowCreateModal(false)}
+                                    onClick={() => {
+                                        setShowModal(false);
+                                        setEditingChecklist(null);
+                                    }}
                                     className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer"
                                 >
                                     Cancelar
@@ -329,7 +404,7 @@ export default function ChecklistsModule() {
                                     type="submit"
                                     className="px-5 py-2 rounded-lg bg-[#1D4ED8] text-white font-semibold cursor-pointer"
                                 >
-                                    Crear checklist
+                                    {editingChecklist ? 'Guardar cambios' : 'Crear checklist'}
                                 </button>
                             </div>
                         </form>

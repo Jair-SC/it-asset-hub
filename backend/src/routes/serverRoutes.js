@@ -2,20 +2,22 @@ const express = require('express');
 const router = express.Router();
 const serverController = require('../controllers/serverController');
 
-//Estadisticas
-router.get('/dashboard-stats', serverController.getDashboardStatus);
+router.get('/dashboard-stats', serverController.getDashboardStats);
 
-//Inventario de Servidores
-router.get('/', serverController.getServers);
+router.get('/', serverController.getAllServers);
 router.post('/', serverController.createServer);
+router.put('/:id', serverController.updateServer);
 
-//Backups
-router.get('/backups', serverController.getServerBackups);
-router.post('/backups/logs', serverController.createServerBackupLog);
+router.get('/backups/schedules', serverController.getBackupSchedules);
 router.post('/backups/schedules', serverController.createBackupSchedule);
+router.put('/backups/schedules/:id', serverController.updateBackupSchedule);
 
-//Semáforo de actualizaciones de servidores
+router.get('/backups/logs', serverController.getBackupLogs);
+router.post('/backups/logs', serverController.createBackupLog);
+router.put('/backups/logs/:id', serverController.updateBackupLog);
+
 router.get('/weekly-updates', serverController.getWeeklyUpdates);
-router.post('/weekly-updates', serverController.recordWeeklyUpdate);
+router.post('/weekly-updates', serverController.createWeeklyUpdate);
+router.put('/weekly-updates/:id', serverController.updateWeeklyUpdate);
 
 module.exports = router;

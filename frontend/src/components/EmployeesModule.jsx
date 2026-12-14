@@ -6,47 +6,33 @@ import {
     CheckCircle2,
     LayoutGrid,
     Table as TableIcon,
+    Pencil,
     X
 } from 'lucide-react';
 import PaginationBar from './PaginationBar';
 
 const API_BASE_URL = `http://${window.location.hostname}:3005/api`;
 
-const FALLBACK_PLANTS = [
-    { id: 1, code: 'MX-P2', name: 'Planta 2', country: 'MX', city: 'San Luis Potosí' },
-    { id: 2, code: 'MX-P3', name: 'Planta 3', country: 'MX', city: 'San Luis Potosí' },
-    { id: 3, code: 'US-NB', name: 'Planta New Boston', country: 'US', city: 'New Boston' },
-];
-
-const FALLBACK_DEPARTMENTS = [
-    { id: 1, name: 'IT' },
-    { id: 2, name: 'Quality' },
-    { id: 3, name: 'Production' },
-    { id: 4, name: 'Maintenance' },
-    { id: 5, name: 'Human Resources' },
-    { id: 6, name: 'Finance' },
-    { id: 7, name: 'Purchases' },
-    { id: 8, name: 'Logistics' },
-];
-
 export default function EmployeesModule() {
     const [employees, setEmployees] = useState([]);
     const [movements, setMovements] = useState([]);
-    const [plants, setPlants] = useState(FALLBACK_PLANTS);
-    const [departments, setDepartments] = useState(FALLBACK_DEPARTMENTS);
+    const [plants, setPlants] = useState([]);
+    const [departments, setDepartments] = useState([]);
 
     const [activeSubTab, setActiveSubTab] = useState('directory');
     const [viewMode, setViewMode] = useState('table');
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [searchTerm, setSearchTerm] = useState('');
+    const [formError, setFormError] = useState('');
 
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
 
-    const [showHireModal, setShowHireModal] = useState(false);
+    const [showEmployeeModal, setShowEmployeeModal] = useState(false);
+    const [editingEmployeeId, setEditingEmployeeId] = useState(null);
     const [leaveModalEmployee, setLeaveModalEmployee] = useState(null);
 
-    const [hireForm, setHireForm] = useState({
+    const [employeeForm, setEmployeeForm] = useState({
         full_name: '',
         employee_type: 'EMPLOYEE',
         job_title: '',
@@ -55,7 +41,9 @@ export default function EmployeesModule() {
         windows_account: '',
         email: '',
         sap_account: '',
+        status: 'ACTIVE',
         hire_date: new Date().toISOString().split('T')[0],
+        termination_date: '',
         notes: '',
     });
 
@@ -87,8 +75,8 @@ export default function EmployeesModule() {
             if (movRes.ok) setMovements(await movRes.json());
             if (plantRes.ok) setPlants(await plantRes.json());
             if (deptRes.ok) setDepartments(await deptRes.json());
-        } catch (err) {
-            console.error('Error al cargar empleados:', err);
+        } catch {
+            return;
         }
     };
 
@@ -119,25 +107,77 @@ export default function EmployeesModule() {
         currentPage * pageSize
     );
 
-    const handleHireSubmit = async (e) => {
+    const handleOpenHireModal = () => {
+        setEditingEmployeeId(null);
+        setFormError('');
+        setEmployeeForm({
+            full_name: '',
+            employee_type: 'EMPLOYEE',
+            job_title: '',
+            plant_id: plants[0]?.id || 1,
+            department_id: departments[0]?.id || 1,
+            windows_account: '',
+            email: '',
+            sap_account: '',
+            status: 'ACTIVE',
+            hire_date: new Date().toISOString().split('T')[0],
+            termination_date: '',
+            notes: '',
+        });
+        setShowEmployeeModal(true);
+    };
+
+    const handleOpenEditEmployee = (emp) => {
+        setEditingEmployeeId(emp.id);
+        setFormError('');
+        setEmployeeForm({
+            full_name: emp.full_name || '',
+            employee_type: emp.employee_type || 'EMPLOYEE',
+            job_title: emp.job_title || '',
+            plant_id: emp.plant_id || plants[0]?.id || 1,
+            department_id: emp.department_id || departments[0]?.id || 1,
+            windows_account: emp.windows_account || '',
+            email: emp.email || '',
+            sap_account: emp.sap_account || '',
+            status: emp.status || 'ACTIVE',
+            hire_date: emp.hire_date ? String(emp.hire_date).split('T')[0] : '',
+            termination_date: emp.termination_date ? String(emp.termination_date).split('T')[0] : '',
+            notes: '',
+        });
+        setShowEmployeeModal(true);
+    };
+
+    const handleSaveEmployee = async (e) => {
         e.preventDefault();
+        setFormError('');
         try {
-            const res = await fetch(`${API_BASE_URL}/employees`, {
-                method: 'POST',
+            const url = editingEmployeeId
+                ? `${API_BASE_URL}/employees/${editingEmployeeId}`
+                : `${API_BASE_URL}/employees`;
+            const method = editingEmployeeId ? 'PUT' : 'POST';
+
+            const res = await fetch(url, {
+                method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    ...hireForm,
-                    plant_id: Number(hireForm.plant_id),
-                    department_id: Number(hireForm.department_id),
+                    ...employeeForm,
+                    plant_id: Number(employeeForm.plant_id),
+                    department_id: Number(employeeForm.department_id),
+                    hire_date: employeeForm.hire_date || null,
+                    termination_date: employeeForm.termination_date || null,
                 }),
             });
             if (res.ok) {
                 await loadData();
+                setShowEmployeeModal(false);
+                setEditingEmployeeId(null);
+            } else {
+                const err = await res.json().catch(() => ({}));
+                setFormError(err.error || 'No se pudo guardar el empleado.');
             }
-        } catch (err) {
-            console.error('Error al registrar alta:', err);
+        } catch {
+            setFormError('Error de conexión con el servidor.');
         }
-        setShowHireModal(false);
     };
 
     const handleLeaveSubmit = async (e) => {
@@ -152,11 +192,11 @@ export default function EmployeesModule() {
             });
             if (res.ok) {
                 await loadData();
+                setLeaveModalEmployee(null);
             }
-        } catch (err) {
-            console.error('Error al procesar baja:', err);
+        } catch {
+            return;
         }
-        setLeaveModalEmployee(null);
     };
 
     const handleToggleMovementCheck = async (mov, field) => {
@@ -180,8 +220,8 @@ export default function EmployeesModule() {
             if (res.ok) {
                 await loadData();
             }
-        } catch (err) {
-            console.error('Error al actualizar estado de respaldo:', err);
+        } catch {
+            return;
         }
     };
 
@@ -190,11 +230,14 @@ export default function EmployeesModule() {
             <div className="bg-white border-2 border-blue-200 rounded-xl p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div>
                     <div className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider mb-0.5">
-                        Departamento de TI
+                        Gestión del capital humano
                     </div>
                     <h2 className="text-xl font-bold text-[#0B192C]">
-                        Lista de empleados y control de movimientos
+                        Lista de empleados
                     </h2>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                        Registrar altas, editar datos corporativos, procesar bajas y dar seguimiento a respaldos.
+                    </p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -213,7 +256,7 @@ export default function EmployeesModule() {
                     </div>
 
                     <button
-                        onClick={() => setShowHireModal(true)}
+                        onClick={handleOpenHireModal}
                         className="flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-[#1D4ED8] rounded-xl hover:bg-[#1E40AF] active:scale-95 hover:-translate-y-0.5 transition-all duration-150 shadow-sm cursor-pointer whitespace-nowrap"
                     >
                         <UserPlus className="w-4 h-4" />
@@ -260,8 +303,8 @@ export default function EmployeesModule() {
                                         setCurrentPage(1);
                                     }}
                                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 active:scale-95 cursor-pointer ${statusFilter === f.id
-                                            ? 'bg-[#0B192C] text-white'
-                                            : 'text-slate-600 hover:bg-slate-100'
+                                            ? 'bg-[#1D4ED8] text-white'
+                                            : 'text-slate-600 hover:bg-[#EEF4FB]'
                                         }`}
                                 >
                                     {f.label}
@@ -273,18 +316,18 @@ export default function EmployeesModule() {
                             <button
                                 onClick={() => setViewMode('table')}
                                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'table'
-                                        ? 'bg-[#0B192C] text-white'
-                                        : 'text-slate-600 hover:bg-slate-100'
+                                        ? 'bg-[#1D4ED8] text-white'
+                                        : 'text-slate-600 hover:bg-[#EEF4FB]'
                                     }`}
                             >
                                 <TableIcon className="w-3.5 h-3.5" />
-                                Tabla
+                                Tabla GLPI
                             </button>
                             <button
                                 onClick={() => setViewMode('cards')}
                                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'cards'
-                                        ? 'bg-[#0B192C] text-white'
-                                        : 'text-slate-600 hover:bg-slate-100'
+                                        ? 'bg-[#1D4ED8] text-white'
+                                        : 'text-slate-600 hover:bg-[#EEF4FB]'
                                     }`}
                             >
                                 <LayoutGrid className="w-3.5 h-3.5" />
@@ -297,6 +340,14 @@ export default function EmployeesModule() {
 
             {activeSubTab === 'directory' ? (
                 <div className="space-y-4">
+                    <PaginationBar
+                        currentPage={currentPage}
+                        totalItems={filteredEmployees.length}
+                        pageSize={pageSize}
+                        onPageChange={setCurrentPage}
+                        onPageSizeChange={setPageSize}
+                    />
+
                     {paginatedEmployees.length === 0 ? (
                         <div className="bg-white border-2 border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
                             No se encontraron empleados con ese criterio.
@@ -316,7 +367,7 @@ export default function EmployeesModule() {
                                             <th className="py-3.5 px-4 font-semibold">Puesto</th>
                                             <th className="py-3.5 px-4 font-semibold">Ingreso</th>
                                             <th className="py-3.5 px-4 font-semibold">Estado</th>
-                                            <th className="py-3.5 px-4 font-semibold text-right">Acción</th>
+                                            <th className="py-3.5 px-4 font-semibold text-right">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-200 text-xs">
@@ -327,7 +378,7 @@ export default function EmployeesModule() {
                                                     <td className="py-3 px-4 font-bold text-[#0B192C]">{emp.full_name}</td>
                                                     <td className="py-3 px-4">
                                                         <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1D4ED8] font-bold">
-                                                            {emp.employee_type === 'INTERN' ? 'PRAC' : 'EMP'}
+                                                            {emp.employee_type === 'INTERN' ? 'PRAC' : emp.employee_type === 'CONTRACTOR' ? 'EXT' : 'EMP'}
                                                         </span>
                                                     </td>
                                                     <td className="py-3 px-4 font-mono font-bold text-[#1D4ED8]">
@@ -357,7 +408,13 @@ export default function EmployeesModule() {
                                                             </span>
                                                         )}
                                                     </td>
-                                                    <td className="py-3 px-4 text-right">
+                                                    <td className="py-3 px-4 text-right space-x-2">
+                                                        <button
+                                                            onClick={() => handleOpenEditEmployee(emp)}
+                                                            className="px-2.5 py-1 rounded-lg border border-blue-300 bg-blue-50 text-[#1D4ED8] font-bold hover:bg-blue-100 cursor-pointer"
+                                                        >
+                                                            Editar
+                                                        </button>
                                                         {active && (
                                                             <button
                                                                 onClick={() => {
@@ -396,7 +453,7 @@ export default function EmployeesModule() {
                                         <div className="bg-[#0B192C] text-white px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                                             <div className="flex items-center gap-3">
                                                 <div className="w-9 h-9 rounded-lg bg-blue-500/20 border border-sky-400/40 flex items-center justify-center font-bold text-sky-300 text-xs shrink-0">
-                                                    {emp.employee_type === 'INTERN' ? 'PRAC' : 'EMP'}
+                                                    {emp.employee_type === 'INTERN' ? 'PRAC' : emp.employee_type === 'CONTRACTOR' ? 'EXT' : 'EMP'}
                                                 </div>
                                                 <div>
                                                     <div className="flex flex-wrap items-center gap-2">
@@ -417,7 +474,7 @@ export default function EmployeesModule() {
                                                 </div>
                                             </div>
 
-                                            <div className="flex items-center gap-2.5">
+                                            <div className="flex flex-wrap items-center gap-2">
                                                 <div className="px-3 py-1 rounded-lg bg-white/10 border border-white/20 text-xs font-bold">
                                                     {active ? (
                                                         <span className="text-emerald-300">Estado: activo</span>
@@ -427,6 +484,14 @@ export default function EmployeesModule() {
                                                         </span>
                                                     )}
                                                 </div>
+
+                                                <button
+                                                    onClick={() => handleOpenEditEmployee(emp)}
+                                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold cursor-pointer"
+                                                >
+                                                    <Pencil className="w-3.5 h-3.5" />
+                                                    Editar
+                                                </button>
 
                                                 {active && (
                                                     <button
@@ -482,156 +547,171 @@ export default function EmployeesModule() {
                 </div>
             ) : (
                 <div className="space-y-4">
-                    {movements.map((mov) => (
-                        <div
-                            key={mov.id}
-                            className="bg-white border-2 border-slate-300/90 rounded-xl shadow-xs overflow-hidden"
-                        >
-                            <div className="bg-[#0B192C] text-white px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                                <div>
-                                    <span
-                                        className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-bold mr-2.5 ${mov.movement_type === 'LEAVE'
-                                                ? 'bg-red-500/20 border border-red-400/40 text-red-300'
-                                                : 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
-                                            }`}
-                                    >
-                                        {mov.movement_type === 'LEAVE' ? 'Baja' : 'Alta'}
-                                    </span>
-                                    <span className="text-base font-bold text-white">{mov.full_name}</span>
-                                    <span className="text-xs text-sky-300 ml-2">
-                                        · {mov.department_name} ({mov.plant_name})
-                                    </span>
-                                </div>
-                                <div className="text-xs font-mono text-slate-300">
-                                    Fecha movimiento:{' '}
-                                    <strong className="text-white">
-                                        {String(mov.movement_date).split('T')[0]}
-                                    </strong>
-                                </div>
-                            </div>
-
-                            {mov.movement_type === 'LEAVE' ? (
-                                <div className="p-5 bg-white space-y-4">
-                                    <div className="text-xs font-bold text-[#0B192C]">
-                                        Control de respaldos y revocación de accesos (haz clic en cada casilla para actualizar):
-                                    </div>
-
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                                        <button
-                                            onClick={() => handleToggleMovementCheck(mov, 'backup_completed_pc')}
-                                            className={`p-3.5 rounded-xl border-2 text-left transition-all active:scale-95 cursor-pointer flex items-center justify-between ${mov.backup_completed_pc
-                                                    ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950'
-                                                    : 'bg-amber-50/70 border-amber-300 text-amber-950'
-                                                }`}
-                                        >
-                                            <div>
-                                                <div className="font-bold">1. Respaldo de PC</div>
-                                                <div className="text-[11px] mt-0.5">
-                                                    {mov.backup_completed_pc ? 'Completado' : 'Pendiente de respaldar'}
-                                                </div>
-                                            </div>
-                                            <CheckCircle2
-                                                className={`w-5 h-5 shrink-0 ${mov.backup_completed_pc ? 'text-emerald-600' : 'text-amber-500'
-                                                    }`}
-                                            />
-                                        </button>
-
-                                        <button
-                                            onClick={() => handleToggleMovementCheck(mov, 'backup_completed_mailbox')}
-                                            className={`p-3.5 rounded-xl border-2 text-left transition-all active:scale-95 cursor-pointer flex items-center justify-between ${mov.backup_completed_mailbox
-                                                    ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950'
-                                                    : 'bg-amber-50/70 border-amber-300 text-amber-950'
-                                                }`}
-                                        >
-                                            <div>
-                                                <div className="font-bold">2. Respaldo de buzón PST</div>
-                                                <div className="text-[11px] mt-0.5">
-                                                    {mov.backup_completed_mailbox ? 'Completado' : 'Pendiente de respaldar'}
-                                                </div>
-                                            </div>
-                                            <CheckCircle2
-                                                className={`w-5 h-5 shrink-0 ${mov.backup_completed_mailbox ? 'text-emerald-600' : 'text-amber-500'
-                                                    }`}
-                                            />
-                                        </button>
-
-                                        <button
-                                            onClick={() => handleToggleMovementCheck(mov, 'account_revoked_windows')}
-                                            className={`p-3.5 rounded-xl border-2 text-left transition-all active:scale-95 cursor-pointer flex items-center justify-between ${mov.account_revoked_windows
-                                                    ? 'bg-blue-50/80 border-blue-300 text-blue-950'
-                                                    : 'bg-red-50/70 border-red-300 text-red-950'
-                                                }`}
-                                        >
-                                            <div>
-                                                <div className="font-bold">3. Cuenta Windows / AD</div>
-                                                <div className="text-[11px] mt-0.5">
-                                                    {mov.account_revoked_windows ? 'Acceso revocado' : 'Cuenta aún activa'}
-                                                </div>
-                                            </div>
-                                            <CheckCircle2
-                                                className={`w-5 h-5 shrink-0 ${mov.account_revoked_windows ? 'text-[#1D4ED8]' : 'text-red-500'
-                                                    }`}
-                                            />
-                                        </button>
-
-                                        <button
-                                            onClick={() => handleToggleMovementCheck(mov, 'account_revoked_sap')}
-                                            className={`p-3.5 rounded-xl border-2 text-left transition-all active:scale-95 cursor-pointer flex items-center justify-between ${mov.account_revoked_sap
-                                                    ? 'bg-blue-50/80 border-blue-300 text-blue-950'
-                                                    : 'bg-red-50/70 border-red-300 text-red-950'
-                                                }`}
-                                        >
-                                            <div>
-                                                <div className="font-bold">4. Cuenta SAP</div>
-                                                <div className="text-[11px] mt-0.5">
-                                                    {mov.account_revoked_sap ? 'Acceso revocado' : 'Cuenta aún activa'}
-                                                </div>
-                                            </div>
-                                            <CheckCircle2
-                                                className={`w-5 h-5 shrink-0 ${mov.account_revoked_sap ? 'text-[#1D4ED8]' : 'text-red-500'
-                                                    }`}
-                                            />
-                                        </button>
-                                    </div>
-
-                                    {mov.notes && (
-                                        <div className="text-xs text-slate-600 bg-[#F8FAFC] px-3.5 py-2 rounded-lg border border-slate-200">
-                                            <strong>Observaciones:</strong> {mov.notes}
-                                        </div>
-                                    )}
-                                </div>
-                            ) : (
-                                <div className="p-4 bg-white text-xs text-slate-700">
-                                    <strong>Registro de alta:</strong> {mov.notes || 'Ingreso de personal registrado en el sistema.'}
-                                </div>
-                            )}
+                    {movements.length === 0 ? (
+                        <div className="bg-white border-2 border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
+                            No hay movimientos de altas o bajas registrados todavía.
                         </div>
-                    ))}
+                    ) : (
+                        movements.map((mov) => (
+                            <div
+                                key={mov.id}
+                                className="bg-white border-2 border-slate-300/90 rounded-xl shadow-xs overflow-hidden"
+                            >
+                                <div className="bg-[#0B192C] text-white px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                    <div>
+                                        <span
+                                            className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-bold mr-2.5 ${mov.movement_type === 'LEAVE'
+                                                    ? 'bg-red-500/20 border border-red-400/40 text-red-300'
+                                                    : 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
+                                                }`}
+                                        >
+                                            {mov.movement_type === 'LEAVE' ? 'Baja' : 'Alta'}
+                                        </span>
+                                        <span className="text-base font-bold text-white">{mov.full_name}</span>
+                                        <span className="text-xs text-sky-300 ml-2">
+                                            · {mov.department_name} ({mov.plant_name})
+                                        </span>
+                                    </div>
+                                    <div className="text-xs font-mono text-slate-300">
+                                        Fecha movimiento:{' '}
+                                        <strong className="text-white">
+                                            {String(mov.movement_date).split('T')[0]}
+                                        </strong>
+                                    </div>
+                                </div>
+
+                                {mov.movement_type === 'LEAVE' ? (
+                                    <div className="p-5 bg-white space-y-4">
+                                        <div className="text-xs font-bold text-[#0B192C]">
+                                            Control de respaldos y revocación de accesos (haz clic en cada casilla para actualizar):
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                                            <button
+                                                onClick={() => handleToggleMovementCheck(mov, 'backup_completed_pc')}
+                                                className={`p-3.5 rounded-xl border-2 text-left transition-all active:scale-95 cursor-pointer flex items-center justify-between ${mov.backup_completed_pc
+                                                        ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950'
+                                                        : 'bg-amber-50/70 border-amber-300 text-amber-950'
+                                                    }`}
+                                            >
+                                                <div>
+                                                    <div className="font-bold">1. Respaldo de PC</div>
+                                                    <div className="text-[11px] mt-0.5">
+                                                        {mov.backup_completed_pc ? 'Completado' : 'Pendiente de respaldar'}
+                                                    </div>
+                                                </div>
+                                                <CheckCircle2
+                                                    className={`w-5 h-5 shrink-0 ${mov.backup_completed_pc ? 'text-emerald-600' : 'text-amber-500'
+                                                        }`}
+                                                />
+                                            </button>
+
+                                            <button
+                                                onClick={() => handleToggleMovementCheck(mov, 'backup_completed_mailbox')}
+                                                className={`p-3.5 rounded-xl border-2 text-left transition-all active:scale-95 cursor-pointer flex items-center justify-between ${mov.backup_completed_mailbox
+                                                        ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950'
+                                                        : 'bg-amber-50/70 border-amber-300 text-amber-950'
+                                                    }`}
+                                            >
+                                                <div>
+                                                    <div className="font-bold">2. Respaldo de buzón PST</div>
+                                                    <div className="text-[11px] mt-0.5">
+                                                        {mov.backup_completed_mailbox ? 'Completado' : 'Pendiente de respaldar'}
+                                                    </div>
+                                                </div>
+                                                <CheckCircle2
+                                                    className={`w-5 h-5 shrink-0 ${mov.backup_completed_mailbox ? 'text-emerald-600' : 'text-amber-500'
+                                                        }`}
+                                                />
+                                            </button>
+
+                                            <button
+                                                onClick={() => handleToggleMovementCheck(mov, 'account_revoked_windows')}
+                                                className={`p-3.5 rounded-xl border-2 text-left transition-all active:scale-95 cursor-pointer flex items-center justify-between ${mov.account_revoked_windows
+                                                        ? 'bg-blue-50/80 border-blue-300 text-blue-950'
+                                                        : 'bg-red-50/70 border-red-300 text-red-950'
+                                                    }`}
+                                            >
+                                                <div>
+                                                    <div className="font-bold">3. Cuenta Windows / AD</div>
+                                                    <div className="text-[11px] mt-0.5">
+                                                        {mov.account_revoked_windows ? 'Acceso revocado' : 'Cuenta aún activa'}
+                                                    </div>
+                                                </div>
+                                                <CheckCircle2
+                                                    className={`w-5 h-5 shrink-0 ${mov.account_revoked_windows ? 'text-[#1D4ED8]' : 'text-red-500'
+                                                        }`}
+                                                />
+                                            </button>
+
+                                            <button
+                                                onClick={() => handleToggleMovementCheck(mov, 'account_revoked_sap')}
+                                                className={`p-3.5 rounded-xl border-2 text-left transition-all active:scale-95 cursor-pointer flex items-center justify-between ${mov.account_revoked_sap
+                                                        ? 'bg-blue-50/80 border-blue-300 text-blue-950'
+                                                        : 'bg-red-50/70 border-red-300 text-red-950'
+                                                    }`}
+                                            >
+                                                <div>
+                                                    <div className="font-bold">4. Cuenta SAP</div>
+                                                    <div className="text-[11px] mt-0.5">
+                                                        {mov.account_revoked_sap ? 'Acceso revocado' : 'Cuenta aún activa'}
+                                                    </div>
+                                                </div>
+                                                <CheckCircle2
+                                                    className={`w-5 h-5 shrink-0 ${mov.account_revoked_sap ? 'text-[#1D4ED8]' : 'text-red-500'
+                                                        }`}
+                                                />
+                                            </button>
+                                        </div>
+
+                                        {mov.notes && (
+                                            <div className="text-xs text-slate-600 bg-[#F8FAFC] px-3.5 py-2 rounded-lg border border-slate-200">
+                                                <strong>Observaciones:</strong> {mov.notes}
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="p-4 bg-white text-xs text-slate-700">
+                                        <strong>Registro de alta:</strong> {mov.notes || 'Ingreso de personal registrado en el sistema.'}
+                                    </div>
+                                )}
+                            </div>
+                        ))
+                    )}
                 </div>
             )}
 
-            {showHireModal && (
+            {showEmployeeModal && (
                 <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
                     <div className="bg-white border-2 border-blue-200 rounded-xl max-w-xl w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
                         <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
                             <h3 className="text-base font-bold text-[#0B192C]">
-                                Registrar alta de empleado o practicante
+                                {editingEmployeeId ? `Editar empleado: ${employeeForm.full_name}` : 'Registrar alta de empleado o practicante'}
                             </h3>
                             <button
-                                onClick={() => setShowHireModal(false)}
+                                onClick={() => {
+                                    setShowEmployeeModal(false);
+                                    setEditingEmployeeId(null);
+                                }}
                                 className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleHireSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                        {formError && (
+                            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                                {formError}
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSaveEmployee} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                             <div className="sm:col-span-2">
                                 <label className="block font-semibold text-slate-700 mb-1">Nombre completo *</label>
                                 <input
                                     required
-                                    value={hireForm.full_name}
-                                    onChange={(e) => setHireForm({ ...hireForm, full_name: e.target.value })}
+                                    value={employeeForm.full_name}
+                                    onChange={(e) => setEmployeeForm({ ...employeeForm, full_name: e.target.value })}
                                     placeholder="Ej. Jair Martínez"
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none"
                                 />
@@ -640,8 +720,8 @@ export default function EmployeesModule() {
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Usuario de SAP</label>
                                 <input
-                                    value={hireForm.sap_account}
-                                    onChange={(e) => setHireForm({ ...hireForm, sap_account: e.target.value })}
+                                    value={employeeForm.sap_account}
+                                    onChange={(e) => setEmployeeForm({ ...employeeForm, sap_account: e.target.value })}
                                     placeholder="Ej. MARTINEZ_J"
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono focus:border-[#1D4ED8] focus:outline-none"
                                 />
@@ -650,8 +730,8 @@ export default function EmployeesModule() {
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Cuenta de Windows</label>
                                 <input
-                                    value={hireForm.windows_account}
-                                    onChange={(e) => setHireForm({ ...hireForm, windows_account: e.target.value })}
+                                    value={employeeForm.windows_account}
+                                    onChange={(e) => setEmployeeForm({ ...employeeForm, windows_account: e.target.value })}
                                     placeholder="Ej. jair.martinez"
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono focus:border-[#1D4ED8] focus:outline-none"
                                 />
@@ -661,8 +741,8 @@ export default function EmployeesModule() {
                                 <label className="block font-semibold text-slate-700 mb-1">Correo electrónico</label>
                                 <input
                                     type="email"
-                                    value={hireForm.email}
-                                    onChange={(e) => setHireForm({ ...hireForm, email: e.target.value })}
+                                    value={employeeForm.email}
+                                    onChange={(e) => setEmployeeForm({ ...employeeForm, email: e.target.value })}
                                     placeholder="Ej. jair.martinez@flexitech.com"
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none"
                                 />
@@ -671,8 +751,8 @@ export default function EmployeesModule() {
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Tipo de personal *</label>
                                 <select
-                                    value={hireForm.employee_type}
-                                    onChange={(e) => setHireForm({ ...hireForm, employee_type: e.target.value })}
+                                    value={employeeForm.employee_type}
+                                    onChange={(e) => setEmployeeForm({ ...employeeForm, employee_type: e.target.value })}
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none bg-white"
                                 >
                                     <option value="EMPLOYEE">Empleado de planta</option>
@@ -684,8 +764,8 @@ export default function EmployeesModule() {
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Puesto o cargo</label>
                                 <input
-                                    value={hireForm.job_title}
-                                    onChange={(e) => setHireForm({ ...hireForm, job_title: e.target.value })}
+                                    value={employeeForm.job_title}
+                                    onChange={(e) => setEmployeeForm({ ...employeeForm, job_title: e.target.value })}
                                     placeholder="Ej. IT Engineer"
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none"
                                 />
@@ -694,8 +774,8 @@ export default function EmployeesModule() {
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Planta *</label>
                                 <select
-                                    value={hireForm.plant_id}
-                                    onChange={(e) => setHireForm({ ...hireForm, plant_id: Number(e.target.value) })}
+                                    value={employeeForm.plant_id}
+                                    onChange={(e) => setEmployeeForm({ ...employeeForm, plant_id: Number(e.target.value) })}
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none bg-white"
                                 >
                                     {plants.map((p) => (
@@ -709,8 +789,8 @@ export default function EmployeesModule() {
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Departamento *</label>
                                 <select
-                                    value={hireForm.department_id}
-                                    onChange={(e) => setHireForm({ ...hireForm, department_id: Number(e.target.value) })}
+                                    value={employeeForm.department_id}
+                                    onChange={(e) => setEmployeeForm({ ...employeeForm, department_id: Number(e.target.value) })}
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none bg-white"
                                 >
                                     {departments.map((d) => (
@@ -726,16 +806,46 @@ export default function EmployeesModule() {
                                 <input
                                     type="date"
                                     required
-                                    value={hireForm.hire_date}
-                                    onChange={(e) => setHireForm({ ...hireForm, hire_date: e.target.value })}
+                                    value={employeeForm.hire_date}
+                                    onChange={(e) => setEmployeeForm({ ...employeeForm, hire_date: e.target.value })}
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none"
                                 />
                             </div>
 
+                            {editingEmployeeId && (
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Estado laboral</label>
+                                    <select
+                                        value={employeeForm.status}
+                                        onChange={(e) => setEmployeeForm({ ...employeeForm, status: e.target.value })}
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                    >
+                                        <option value="ACTIVE">Activo</option>
+                                        <option value="TERMINATED">Baja (ex-empleado)</option>
+                                    </select>
+                                </div>
+                            )}
+
+                            {!editingEmployeeId && (
+                                <div className="sm:col-span-2">
+                                    <label className="block font-semibold text-slate-700 mb-1">Notas del alta</label>
+                                    <textarea
+                                        rows={2}
+                                        value={employeeForm.notes}
+                                        onChange={(e) => setEmployeeForm({ ...employeeForm, notes: e.target.value })}
+                                        placeholder="Comentarios sobre accesos solicitados o equipo inicial..."
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg focus:border-[#1D4ED8] focus:outline-none"
+                                    />
+                                </div>
+                            )}
+
                             <div className="sm:col-span-2 flex justify-end gap-3 pt-3 border-t border-slate-200">
                                 <button
                                     type="button"
-                                    onClick={() => setShowHireModal(false)}
+                                    onClick={() => {
+                                        setShowEmployeeModal(false);
+                                        setEditingEmployeeId(null);
+                                    }}
                                     className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100 active:scale-95 transition-all cursor-pointer"
                                 >
                                     Cancelar
@@ -744,7 +854,7 @@ export default function EmployeesModule() {
                                     type="submit"
                                     className="px-5 py-2 rounded-lg bg-[#1D4ED8] text-white font-semibold hover:bg-[#1E40AF] active:scale-95 transition-all shadow-sm cursor-pointer"
                                 >
-                                    Guardar alta
+                                    {editingEmployeeId ? 'Guardar cambios' : 'Guardar alta'}
                                 </button>
                             </div>
                         </form>

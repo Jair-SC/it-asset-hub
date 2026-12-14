@@ -2,12 +2,13 @@ const express = require('express');
 const router = express.Router();
 const operationController = require('../controllers/operationController');
 
-//Obtener con control de mantos y crear
-router.get('/maintenances', operationController.getMaintenances);
+router.get('/maintenances', operationController.getAllMaintenances);
 router.post('/maintenances', operationController.createMaintenance);
+router.put('/maintenances/:id', operationController.updateMaintenance);
 
-//Obtener y crear destrucciones
-router.get('/destruction', operationController.getDestructions);
-router.post('/destruction', operationController.createDestruction);
+router.get('/destructions', operationController.getAllDestructions);
+router.post('/destructions', operationController.createDestruction);
+router.put('/destructions/:id', operationController.updateDestruction);
+router.put('/destructions/:id/complete', operationController.completeDestruction);
 
 module.exports = router;

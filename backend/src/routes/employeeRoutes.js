@@ -2,14 +2,11 @@ const express = require('express');
 const router = express.Router();
 const employeeController = require('../controllers/employeeController');
 
-//Directorio maestro de empleados
-router.get('/', employeeController.getEmployees);
+router.get('/', employeeController.getAllEmployees);
 router.post('/', employeeController.createEmployee);
-
-//Procesar la baja de un empleado
-router.post('/:id/terminate', employeeController.terminateEmployee);
-
 router.get('/movements', employeeController.getEmployeeMovements);
-router.put('/movements/:id/backups', employeeController.updateMovementBackups);
+router.put('/movements/:id/backup', employeeController.updateMovementBackup);
+router.put('/:id', employeeController.updateEmployee);
+router.post('/:id/leave', employeeController.processEmployeeLeave);
 
 module.exports = router;

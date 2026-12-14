@@ -5,15 +5,17 @@ import {
     Search,
     Plus,
     User,
-    Network,
     ShieldCheck,
+    Network,
+    History,
+    Pencil,
     X
 } from 'lucide-react';
 
 const API_BASE_URL = `http://${window.location.hostname}:3005/api`;
 
 export default function DevicesModule({ section = 'mobiles' }) {
-    const currentUser = JSON.parse(localStorage.getItem('it_hub_user') || '{}');
+    const currentUser = JSON.parse(localStorage.getItem('it_hub_user') || '{"role":"ADMIN"}');
     const isAdmin = currentUser?.role === 'ADMIN';
 
     const [mobiles, setMobiles] = useState([]);
@@ -28,12 +30,22 @@ export default function DevicesModule({ section = 'mobiles' }) {
     const [printerFilter, setPrinterFilter] = useState('ALL');
     const [pinFilter, setPinFilter] = useState('ALL');
     const [searchTerm, setSearchTerm] = useState('');
+    const [formError, setFormError] = useState('');
 
     const [showMobileModal, setShowMobileModal] = useState(false);
+    const [editingMobileId, setEditingMobileId] = useState(null);
     const [assignMobileItem, setAssignMobileItem] = useState(null);
+    const [historyMobileItem, setHistoryMobileItem] = useState(null);
+    const [mobileHistory, setMobileHistory] = useState([]);
+
     const [showPrinterModal, setShowPrinterModal] = useState(false);
+    const [editingPrinterId, setEditingPrinterId] = useState(null);
+
     const [showPinModal, setShowPinModal] = useState(false);
+    const [editingPinId, setEditingPinId] = useState(null);
     const [assignPinItem, setAssignPinItem] = useState(null);
+    const [historyPinItem, setHistoryPinItem] = useState(null);
+    const [pinHistory, setPinHistory] = useState([]);
 
     const [mobileForm, setMobileForm] = useState({
         device_category: 'CELLPHONE',
@@ -50,13 +62,14 @@ export default function DevicesModule({ section = 'mobiles' }) {
         plant_id: 1,
         department_id: '',
         current_employee_id: '',
+        status: 'IT_ROOM',
         notes: '',
     });
 
     const [assignMobileForm, setAssignMobileForm] = useState({
         new_employee_id: '',
         return_reason: 'CHANGE',
-        assigned_by: 'IT Engineer',
+        assigned_by: currentUser?.full_name || 'Ingeniería TI',
         responsive_letter_signed: true,
         responsive_letter_nas: true,
         notes: '',
@@ -66,7 +79,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
         printer_category: 'STANDARD',
         name: '',
         plant_id: 1,
-        department_id: 1,
+        department_id: '',
         ip_address: '',
         print_server: '',
         brand: 'Ricoh',
@@ -86,6 +99,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
         current_employee_id: '',
         allow_color_p2: false,
         allow_color_p3: false,
+        status: 'AVAILABLE',
         notes: '',
     });
 
@@ -121,24 +135,93 @@ export default function DevicesModule({ section = 'mobiles' }) {
         loadData();
     }, []);
 
-    const handleCreateMobile = async (e) => {
+    const handleOpenCreateMobile = () => {
+        setEditingMobileId(null);
+        setFormError('');
+        setMobileForm({
+            device_category: 'CELLPHONE',
+            hostname_or_tag: '',
+            brand: 'Samsung',
+            model: '',
+            serial_number: '',
+            phone_number: '',
+            imei: '',
+            associated_account: '',
+            mac_address: '',
+            has_belt: false,
+            has_protector: true,
+            plant_id: plants[0]?.id || 1,
+            department_id: '',
+            current_employee_id: '',
+            status: 'IT_ROOM',
+            notes: '',
+        });
+        setShowMobileModal(true);
+    };
+
+    const handleOpenEditMobile = (mob) => {
+        setEditingMobileId(mob.id);
+        setFormError('');
+        setMobileForm({
+            device_category: mob.device_category || 'CELLPHONE',
+            hostname_or_tag: mob.hostname_or_tag || '',
+            brand: mob.brand || '',
+            model: mob.model || '',
+            serial_number: mob.serial_number || '',
+            phone_number: mob.phone_number || '',
+            imei: mob.imei || '',
+            associated_account: mob.associated_account || '',
+            mac_address: mob.mac_address || '',
+            has_belt: Boolean(mob.has_belt),
+            has_protector: Boolean(mob.has_protector),
+            plant_id: mob.plant_id || plants[0]?.id || 1,
+            department_id: mob.department_id ? String(mob.department_id) : '',
+            current_employee_id: mob.current_employee_id ? String(mob.current_employee_id) : '',
+            status: mob.status || 'IT_ROOM',
+            notes: mob.notes || '',
+        });
+        setShowMobileModal(true);
+    };
+
+    const handleSaveMobile = async (e) => {
         e.preventDefault();
+        setFormError('');
+        const resolvedStatus = mobileForm.current_employee_id
+            ? mobileForm.status === 'IT_ROOM'
+                ? 'ASSIGNED'
+                : mobileForm.status
+            : mobileForm.status === 'ASSIGNED'
+                ? 'IT_ROOM'
+                : mobileForm.status;
+
         try {
-            const res = await fetch(`${API_BASE_URL}/devices/mobiles`, {
-                method: 'POST',
+            const url = editingMobileId
+                ? `${API_BASE_URL}/devices/mobiles/${editingMobileId}`
+                : `${API_BASE_URL}/devices/mobiles`;
+            const method = editingMobileId ? 'PUT' : 'POST';
+
+            const res = await fetch(url, {
+                method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     ...mobileForm,
                     plant_id: Number(mobileForm.plant_id),
                     department_id: mobileForm.department_id ? Number(mobileForm.department_id) : null,
                     current_employee_id: mobileForm.current_employee_id ? Number(mobileForm.current_employee_id) : null,
+                    status: resolvedStatus,
                 }),
             });
-            if (res.ok) await loadData();
+            if (res.ok) {
+                await loadData();
+                setShowMobileModal(false);
+                setEditingMobileId(null);
+            } else {
+                const err = await res.json().catch(() => ({}));
+                setFormError(err.error || 'No se pudo guardar el dispositivo.');
+            }
         } catch {
-            return;
+            setFormError('Error de conexión con el servidor.');
         }
-        setShowMobileModal(false);
     };
 
     const handleAssignMobile = async (e) => {
@@ -153,18 +236,83 @@ export default function DevicesModule({ section = 'mobiles' }) {
                     new_employee_id: Number(assignMobileForm.new_employee_id),
                 }),
             });
-            if (res.ok) await loadData();
+            if (res.ok) {
+                await loadData();
+                setAssignMobileItem(null);
+            }
         } catch {
             return;
         }
-        setAssignMobileItem(null);
     };
 
-    const handleCreatePrinter = async (e) => {
-        e.preventDefault();
+    const handleOpenMobileHistory = async (mob) => {
+        setHistoryMobileItem(mob);
         try {
-            const res = await fetch(`${API_BASE_URL}/devices/printers`, {
-                method: 'POST',
+            const res = await fetch(`${API_BASE_URL}/devices/mobiles/${mob.id}/history`);
+            if (res.ok) setMobileHistory(await res.json());
+            else setMobileHistory([]);
+        } catch {
+            setMobileHistory([]);
+        }
+    };
+
+    const handleOpenCreatePrinter = () => {
+        setEditingPrinterId(null);
+        setFormError('');
+        setPrinterForm({
+            printer_category: 'STANDARD',
+            name: '',
+            plant_id: plants[0]?.id || 1,
+            department_id: '',
+            ip_address: '',
+            print_server: '',
+            brand: 'Ricoh',
+            model: '',
+            serial_number: '',
+            cartridge_or_ribbon: '',
+            is_color: false,
+            ownership_type: 'OWNED',
+            dpi: '',
+            status: 'ACTIVE',
+            comments: '',
+        });
+        setShowPrinterModal(true);
+    };
+
+    const handleOpenEditPrinter = (prn) => {
+        setEditingPrinterId(prn.id);
+        setFormError('');
+        setPrinterForm({
+            printer_category: prn.printer_category || 'STANDARD',
+            name: prn.name || '',
+            plant_id: prn.plant_id || plants[0]?.id || 1,
+            department_id: prn.department_id ? String(prn.department_id) : '',
+            ip_address: prn.ip_address || '',
+            print_server: prn.print_server || '',
+            brand: prn.brand || '',
+            model: prn.model || '',
+            serial_number: prn.serial_number || '',
+            cartridge_or_ribbon: prn.cartridge_or_ribbon || '',
+            is_color: Boolean(prn.is_color),
+            ownership_type: prn.ownership_type || 'OWNED',
+            dpi: prn.dpi ? String(prn.dpi) : '',
+            status: prn.status || 'ACTIVE',
+            comments: prn.comments || '',
+        });
+        setShowPrinterModal(true);
+    };
+
+    const handleSavePrinter = async (e) => {
+        e.preventDefault();
+        setFormError('');
+        try {
+            const url = editingPrinterId
+                ? `${API_BASE_URL}/devices/printers/${editingPrinterId}`
+                : `${API_BASE_URL}/devices/printers`;
+            const method = editingPrinterId ? 'PUT' : 'POST';
+
+            const res = await fetch(url, {
+                method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     ...printerForm,
@@ -173,30 +321,87 @@ export default function DevicesModule({ section = 'mobiles' }) {
                     dpi: printerForm.dpi ? Number(printerForm.dpi) : null,
                 }),
             });
-            if (res.ok) await loadData();
+            if (res.ok) {
+                await loadData();
+                setShowPrinterModal(false);
+                setEditingPrinterId(null);
+            } else {
+                const err = await res.json().catch(() => ({}));
+                setFormError(err.error || 'No se pudo guardar la impresora.');
+            }
         } catch {
-            return;
+            setFormError('Error de conexión con el servidor.');
         }
-        setShowPrinterModal(false);
     };
 
-    const handleCreatePin = async (e) => {
+    const handleOpenCreatePin = () => {
+        setEditingPinId(null);
+        setFormError('');
+        setPinForm({
+            pin_code: '',
+            plant_id: plants[0]?.id || 1,
+            current_employee_id: '',
+            allow_color_p2: false,
+            allow_color_p3: false,
+            status: 'AVAILABLE',
+            notes: '',
+        });
+        setShowPinModal(true);
+    };
+
+    const handleOpenEditPin = (pin) => {
+        setEditingPinId(pin.id);
+        setFormError('');
+        setPinForm({
+            pin_code: pin.pin_code || '',
+            plant_id: pin.plant_id || plants[0]?.id || 1,
+            current_employee_id: pin.current_employee_id ? String(pin.current_employee_id) : '',
+            allow_color_p2: Boolean(pin.allow_color_p2),
+            allow_color_p3: Boolean(pin.allow_color_p3),
+            status: pin.status || 'AVAILABLE',
+            notes: pin.notes || '',
+        });
+        setShowPinModal(true);
+    };
+
+    const handleSavePin = async (e) => {
         e.preventDefault();
+        setFormError('');
+        const resolvedStatus = pinForm.current_employee_id
+            ? pinForm.status === 'AVAILABLE'
+                ? 'ASSIGNED'
+                : pinForm.status
+            : pinForm.status === 'ASSIGNED'
+                ? 'AVAILABLE'
+                : pinForm.status;
+
         try {
-            const res = await fetch(`${API_BASE_URL}/devices/pins`, {
-                method: 'POST',
+            const url = editingPinId
+                ? `${API_BASE_URL}/devices/pins/${editingPinId}`
+                : `${API_BASE_URL}/devices/pins`;
+            const method = editingPinId ? 'PUT' : 'POST';
+
+            const res = await fetch(url, {
+                method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     ...pinForm,
                     plant_id: Number(pinForm.plant_id),
                     current_employee_id: pinForm.current_employee_id ? Number(pinForm.current_employee_id) : null,
+                    status: resolvedStatus,
                 }),
             });
-            if (res.ok) await loadData();
+            if (res.ok) {
+                await loadData();
+                setShowPinModal(false);
+                setEditingPinId(null);
+            } else {
+                const err = await res.json().catch(() => ({}));
+                setFormError(err.error || 'No se pudo guardar el código PIN.');
+            }
         } catch {
-            return;
+            setFormError('Error de conexión con el servidor.');
         }
-        setShowPinModal(false);
     };
 
     const handleAssignPin = async (e) => {
@@ -211,11 +416,24 @@ export default function DevicesModule({ section = 'mobiles' }) {
                     new_employee_id: Number(assignPinForm.new_employee_id),
                 }),
             });
-            if (res.ok) await loadData();
+            if (res.ok) {
+                await loadData();
+                setAssignPinItem(null);
+            }
         } catch {
             return;
         }
-        setAssignPinItem(null);
+    };
+
+    const handleOpenPinHistory = async (pin) => {
+        setHistoryPinItem(pin);
+        try {
+            const res = await fetch(`${API_BASE_URL}/devices/pins/${pin.id}/history`);
+            if (res.ok) setPinHistory(await res.json());
+            else setPinHistory([]);
+        } catch {
+            setPinHistory([]);
+        }
     };
 
     const filteredMobiles = mobiles.filter((m) => {
@@ -267,17 +485,35 @@ export default function DevicesModule({ section = 'mobiles' }) {
         );
     });
 
+    const getStatusLabel = (status) => {
+        const map = {
+            ASSIGNED: 'Asignado',
+            IT_ROOM: 'Almacén TI',
+            ACTIVE: 'Activa',
+            MAINTENANCE: 'Mantenimiento',
+            BROKEN: 'Dañado',
+            FOR_DESTRUCTION: 'Para destrucción',
+            DESTROYED: 'Destruido',
+            AVAILABLE: 'Disponible',
+            DISABLED: 'Deshabilitado',
+        };
+        return map[status] || status;
+    };
+
     if (section === 'mobiles') {
         return (
             <div className="space-y-6">
                 <div className="bg-white border-2 border-blue-200 rounded-xl p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                     <div>
                         <div className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider mb-0.5">
-                            Departamento de TI
+                            Telefonía móvil y escáneres industriales
                         </div>
                         <h2 className="text-xl font-bold text-[#0B192C]">
                             Inventario de celulares y handhelds
                         </h2>
+                        <p className="text-xs text-slate-600 mt-0.5">
+                            Control de líneas telefónicas, IMEI, cuentas asociadas, dirección MAC, correas y protectores.
+                        </p>
                     </div>
 
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -294,8 +530,8 @@ export default function DevicesModule({ section = 'mobiles' }) {
 
                         {isAdmin && (
                             <button
-                                onClick={() => setShowMobileModal(true)}
-                                className="flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-[#1D4ED8] rounded-xl hover:bg-[#1E40AF] active:scale-95 transition-all duration-150 shadow-sm cursor-pointer whitespace-nowrap"
+                                onClick={handleOpenCreateMobile}
+                                className="flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-[#1D4ED8] rounded-xl hover:bg-[#1E40AF] active:scale-95 hover:-translate-y-0.5 transition-all duration-150 shadow-sm cursor-pointer whitespace-nowrap"
                             >
                                 <Plus className="w-4 h-4" />
                                 Registrar dispositivo
@@ -356,14 +592,18 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                         </div>
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-2.5">
-                                        <div className="px-3 py-1 rounded-lg bg-white/10 border border-white/20 text-xs font-bold">
-                                            {mob.status === 'ASSIGNED' ? (
-                                                <span className="text-emerald-300">Estado: asignado</span>
-                                            ) : (
-                                                <span className="text-sky-300">Estado: almacén TI</span>
-                                            )}
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <div className="px-3 py-1 rounded-lg bg-white/10 border border-white/20 text-xs font-bold text-emerald-300">
+                                            {getStatusLabel(mob.status)}
                                         </div>
+
+                                        <button
+                                            onClick={() => handleOpenEditMobile(mob)}
+                                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold active:scale-95 transition-all cursor-pointer"
+                                        >
+                                            <Pencil className="w-3.5 h-3.5" />
+                                            Editar
+                                        </button>
 
                                         <button
                                             onClick={() => {
@@ -371,7 +611,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                                 setAssignMobileForm({
                                                     new_employee_id: '',
                                                     return_reason: 'CHANGE',
-                                                    assigned_by: 'IT Engineer',
+                                                    assigned_by: currentUser?.full_name || 'Ingeniería TI',
                                                     responsive_letter_signed: true,
                                                     responsive_letter_nas: true,
                                                     notes: '',
@@ -379,7 +619,15 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                             }}
                                             className="px-3.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-bold active:scale-95 transition-all cursor-pointer"
                                         >
-                                            Asignar o cambiar usuario
+                                            Asignar / Cambiar
+                                        </button>
+
+                                        <button
+                                            onClick={() => handleOpenMobileHistory(mob)}
+                                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-200 text-xs font-bold active:scale-95 transition-all cursor-pointer"
+                                        >
+                                            <History className="w-3.5 h-3.5" />
+                                            Ex-usuarios
                                         </button>
                                     </div>
                                 </div>
@@ -426,19 +674,17 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-1.5">
                                         <div className="font-bold text-[#0B192C] flex items-center gap-1.5">
                                             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                                            <span>Accesorios y estado físico</span>
+                                            <span>Accesorios y notas</span>
                                         </div>
                                         <div>
-                                            <span className="text-slate-500">Protector / funda: </span>
+                                            <span className="text-slate-500">Protector / correa: </span>
                                             <strong className="text-slate-900">
-                                                {mob.has_protector ? 'Sí cuenta con protector' : 'Sin protector'}
+                                                {mob.has_protector ? 'Con protector' : 'Sin protector'} · {mob.has_belt ? 'Con correa' : 'Sin correa'}
                                             </strong>
                                         </div>
                                         <div>
-                                            <span className="text-slate-500">Correa (belt): </span>
-                                            <strong className="text-slate-900">
-                                                {mob.has_belt ? 'Sí incluye correa' : 'No aplica / sin correa'}
-                                            </strong>
+                                            <span className="text-slate-500">Notas: </span>
+                                            <span className="text-slate-700">{mob.notes || 'Sin observaciones'}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -447,22 +693,31 @@ export default function DevicesModule({ section = 'mobiles' }) {
                     )}
                 </div>
 
-                {showMobileModal && isAdmin && (
+                {showMobileModal && (editingMobileId !== null || isAdmin) && (
                     <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
-                        <div className="bg-white border-2 border-blue-200 rounded-xl max-w-xl w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+                        <div className="bg-white border-2 border-blue-200 rounded-xl max-w-2xl w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
                             <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
                                 <h3 className="text-base font-bold text-[#0B192C]">
-                                    Registrar nuevo celular o handheld
+                                    {editingMobileId ? 'Editar celular o handheld' : 'Registrar nuevo celular o handheld'}
                                 </h3>
                                 <button
-                                    onClick={() => setShowMobileModal(false)}
+                                    onClick={() => {
+                                        setShowMobileModal(false);
+                                        setEditingMobileId(null);
+                                    }}
                                     className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
                                 >
                                     <X className="w-5 h-5" />
                                 </button>
                             </div>
 
-                            <form onSubmit={handleCreateMobile} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                            {formError && (
+                                <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                                    {formError}
+                                </div>
+                            )}
+
+                            <form onSubmit={handleSaveMobile} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                                 <div>
                                     <label className="block font-semibold text-slate-700 mb-1">Categoría *</label>
                                     <select
@@ -481,7 +736,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                         value={mobileForm.hostname_or_tag}
                                         onChange={(e) => setMobileForm({ ...mobileForm, hostname_or_tag: e.target.value })}
                                         placeholder="Ej. CEL-MX-05 o HH-P2-08"
-                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
                                     />
                                 </div>
 
@@ -513,16 +768,16 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                         required
                                         value={mobileForm.serial_number}
                                         onChange={(e) => setMobileForm({ ...mobileForm, serial_number: e.target.value })}
-                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block font-semibold text-slate-700 mb-1">IMEI</label>
+                                    <label className="block font-semibold text-slate-700 mb-1">IMEI (si es celular)</label>
                                     <input
                                         value={mobileForm.imei}
                                         onChange={(e) => setMobileForm({ ...mobileForm, imei: e.target.value })}
-                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
                                     />
                                 </div>
 
@@ -531,7 +786,28 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     <input
                                         value={mobileForm.phone_number}
                                         onChange={(e) => setMobileForm({ ...mobileForm, phone_number: e.target.value })}
+                                        placeholder="Ej. 444-812-9001"
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Cuenta asociada</label>
+                                    <input
+                                        value={mobileForm.associated_account}
+                                        onChange={(e) => setMobileForm({ ...mobileForm, associated_account: e.target.value })}
+                                        placeholder="Correo corporativo o usuario de escáner"
                                         className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Dirección MAC</label>
+                                    <input
+                                        value={mobileForm.mac_address}
+                                        onChange={(e) => setMobileForm({ ...mobileForm, mac_address: e.target.value })}
+                                        placeholder="Ej. A4:5E:60:C1:09:11"
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
                                     />
                                 </div>
 
@@ -544,13 +820,63 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     >
                                         {plants.map((p) => (
                                             <option key={p.id} value={p.id}>
-                                                {p.name}
+                                                {p.name} ({p.city})
                                             </option>
                                         ))}
                                     </select>
                                 </div>
 
-                                <div className="sm:col-span-2 flex items-center gap-6 pt-1">
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Departamento</label>
+                                    <select
+                                        value={mobileForm.department_id}
+                                        onChange={(e) => setMobileForm({ ...mobileForm, department_id: e.target.value })}
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                    >
+                                        <option value="">-- Sin departamento (Stock TI) --</option>
+                                        {departments.map((d) => (
+                                            <option key={d.id} value={d.id}>
+                                                {d.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Estado del dispositivo</label>
+                                    <select
+                                        value={mobileForm.status}
+                                        onChange={(e) => setMobileForm({ ...mobileForm, status: e.target.value })}
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                    >
+                                        <option value="IT_ROOM">En almacén (IT ROOM)</option>
+                                        <option value="ASSIGNED">Asignado</option>
+                                        <option value="MAINTENANCE">En mantenimiento</option>
+                                        <option value="BROKEN">Dañado</option>
+                                        <option value="FOR_DESTRUCTION">Para destrucción</option>
+                                        <option value="DESTROYED">Destruido</option>
+                                    </select>
+                                </div>
+
+                                <div className="sm:col-span-2">
+                                    <label className="block font-semibold text-slate-700 mb-1">
+                                        Empleado asignado (dejar vacío si entra a stock IT ROOM)
+                                    </label>
+                                    <select
+                                        value={mobileForm.current_employee_id}
+                                        onChange={(e) => setMobileForm({ ...mobileForm, current_employee_id: e.target.value })}
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                    >
+                                        <option value="">-- Guardar en almacén (IT ROOM) --</option>
+                                        {employees.map((emp) => (
+                                            <option key={emp.id} value={emp.id}>
+                                                {emp.full_name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div className="sm:col-span-2 flex flex-wrap items-center gap-6 pt-1">
                                     <label className="flex items-center gap-2 cursor-pointer">
                                         <input
                                             type="checkbox"
@@ -571,10 +897,24 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     </label>
                                 </div>
 
+                                <div className="sm:col-span-2">
+                                    <label className="block font-semibold text-slate-700 mb-1">Notas u observaciones</label>
+                                    <textarea
+                                        rows={2}
+                                        value={mobileForm.notes}
+                                        onChange={(e) => setMobileForm({ ...mobileForm, notes: e.target.value })}
+                                        placeholder="Plan telefónico, accesorios incluidos, estado físico..."
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                    />
+                                </div>
+
                                 <div className="sm:col-span-2 flex justify-end gap-3 pt-3 border-t border-slate-200">
                                     <button
                                         type="button"
-                                        onClick={() => setShowMobileModal(false)}
+                                        onClick={() => {
+                                            setShowMobileModal(false);
+                                            setEditingMobileId(null);
+                                        }}
                                         className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer"
                                     >
                                         Cancelar
@@ -583,7 +923,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                         type="submit"
                                         className="px-5 py-2 rounded-lg bg-[#1D4ED8] text-white font-semibold hover:bg-[#1E40AF] cursor-pointer"
                                     >
-                                        Guardar dispositivo
+                                        {editingMobileId ? 'Guardar cambios' : 'Guardar dispositivo'}
                                     </button>
                                 </div>
                             </form>
@@ -593,7 +933,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
 
                 {assignMobileItem && (
                     <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
-                        <div className="bg-white border-2 border-blue-200 rounded-xl max-w-md w-full p-6 shadow-xl">
+                        <div className="bg-white border-2 border-blue-200 rounded-xl max-w-lg w-full p-6 shadow-xl">
                             <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
                                 <h3 className="text-base font-bold text-[#0B192C]">
                                     Asignar dispositivo: {assignMobileItem.hostname_or_tag || assignMobileItem.serial_number}
@@ -624,6 +964,66 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     </select>
                                 </div>
 
+                                {assignMobileItem.current_employee_name && (
+                                    <div>
+                                        <label className="block font-semibold text-slate-700 mb-1">
+                                            Motivo de devolución de {assignMobileItem.current_employee_name}
+                                        </label>
+                                        <select
+                                            value={assignMobileForm.return_reason}
+                                            onChange={(e) => setAssignMobileForm({ ...assignMobileForm, return_reason: e.target.value })}
+                                            className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                        >
+                                            <option value="CHANGE">CHANGE (Cambio de equipo)</option>
+                                            <option value="UPGRADE">UPGRADE (Renovación)</option>
+                                            <option value="TERMINATION">TERMINATION (Baja de personal)</option>
+                                            <option value="DAMAGED">DAMAGED (Daño)</option>
+                                            <option value="LOST">LOST (Extravío)</option>
+                                        </select>
+                                    </div>
+                                )}
+
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Asignado por</label>
+                                    <input
+                                        value={assignMobileForm.assigned_by}
+                                        onChange={(e) => setAssignMobileForm({ ...assignMobileForm, assigned_by: e.target.value })}
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                    />
+                                </div>
+
+                                <div className="p-3.5 rounded-lg bg-[#F0F7FF] border border-blue-200 space-y-2">
+                                    <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={assignMobileForm.responsive_letter_signed}
+                                            onChange={(e) => setAssignMobileForm({ ...assignMobileForm, responsive_letter_signed: e.target.checked })}
+                                            className="w-4 h-4 accent-[#1D4ED8]"
+                                        />
+                                        <span className="font-semibold text-slate-800">Carta responsiva física firmada</span>
+                                    </label>
+                                    <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={assignMobileForm.responsive_letter_nas}
+                                            onChange={(e) => setAssignMobileForm({ ...assignMobileForm, responsive_letter_nas: e.target.checked })}
+                                            className="w-4 h-4 accent-[#1D4ED8]"
+                                        />
+                                        <span className="font-semibold text-slate-800">Responsiva escaneada y subida al NAS</span>
+                                    </label>
+                                </div>
+
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Notas de entrega</label>
+                                    <textarea
+                                        rows={2}
+                                        value={assignMobileForm.notes}
+                                        onChange={(e) => setAssignMobileForm({ ...assignMobileForm, notes: e.target.value })}
+                                        placeholder="Ej. Entregado con cargador y funda nueva..."
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                    />
+                                </div>
+
                                 <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
                                     <button
                                         type="button"
@@ -643,6 +1043,69 @@ export default function DevicesModule({ section = 'mobiles' }) {
                         </div>
                     </div>
                 )}
+
+                {historyMobileItem && (
+                    <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
+                        <div className="bg-white border-2 border-blue-200 rounded-xl max-w-2xl w-full p-6 shadow-xl">
+                            <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+                                <div>
+                                    <h3 className="text-base font-bold text-[#0B192C]">
+                                        Historial de ex-usuarios: {historyMobileItem.hostname_or_tag || historyMobileItem.serial_number}
+                                    </h3>
+                                    <p className="text-xs text-slate-500">
+                                        {historyMobileItem.brand} {historyMobileItem.model} · Serie: {historyMobileItem.serial_number}
+                                    </p>
+                                </div>
+                                <button
+                                    onClick={() => setHistoryMobileItem(null)}
+                                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                                >
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+
+                            <div className="space-y-3 max-h-80 overflow-y-auto text-xs">
+                                {mobileHistory.length === 0 ? (
+                                    <p className="text-slate-500 py-4 text-center">
+                                        Este dispositivo aún no tiene historial de asignaciones registrado.
+                                    </p>
+                                ) : (
+                                    mobileHistory.map((item) => (
+                                        <div
+                                            key={item.id}
+                                            className={`p-4 rounded-xl border-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${item.is_current ? 'bg-[#F0F7FF] border-blue-300' : 'bg-slate-50 border-slate-200'
+                                                }`}
+                                        >
+                                            <div>
+                                                <div className="font-bold text-sm text-[#0B192C]">
+                                                    {item.employee_name}{' '}
+                                                    <span className="font-normal text-xs text-slate-500">
+                                                        · {item.department_name || 'Sin departamento'}
+                                                    </span>
+                                                </div>
+                                                <div className="text-slate-600 font-mono mt-0.5">
+                                                    Entregado: {String(item.assigned_date).split('T')[0]}
+                                                    {item.returned_date
+                                                        ? ` → Devuelto: ${String(item.returned_date).split('T')[0]} (${item.return_reason || 'N/A'})`
+                                                        : ' → En uso actualmente'}
+                                                </div>
+                                                {item.notes && <div className="text-slate-500 mt-1">Notas: {item.notes}</div>}
+                                            </div>
+                                            <div className="text-right">
+                                                <div className="font-bold text-[#1D4ED8]">
+                                                    {item.is_current ? 'Usuario actual' : 'Ex-usuario'}
+                                                </div>
+                                                <div className="text-slate-500 mt-0.5">
+                                                    NAS: {item.responsive_letter_nas ? 'Subida OK' : 'Pendiente'}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         );
     }
@@ -652,11 +1115,14 @@ export default function DevicesModule({ section = 'mobiles' }) {
             <div className="bg-white border-2 border-blue-200 rounded-xl p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div>
                     <div className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider mb-0.5">
-                        Departamento de TI
+                        Servicios de impresión y control de acceso
                     </div>
                     <h2 className="text-xl font-bold text-[#0B192C]">
-                        Impresoras, Zebras y PINs
+                        Impresoras, etiquetadoras Zebra y PINs de usuario
                     </h2>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                        Administración de direcciones IP, tóners/ribbons, resolución DPI y reciclaje de códigos PIN.
+                    </p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -674,7 +1140,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                     {printerSubTab === 'printers' ? (
                         isAdmin && (
                             <button
-                                onClick={() => setShowPrinterModal(true)}
+                                onClick={handleOpenCreatePrinter}
                                 className="flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-[#1D4ED8] rounded-xl hover:bg-[#1E40AF] active:scale-95 transition-all cursor-pointer whitespace-nowrap"
                             >
                                 <Plus className="w-4 h-4" />
@@ -683,7 +1149,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                         )
                     ) : (
                         <button
-                            onClick={() => setShowPinModal(true)}
+                            onClick={handleOpenCreatePin}
                             className="flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-[#1D4ED8] rounded-xl hover:bg-[#1E40AF] active:scale-95 transition-all cursor-pointer whitespace-nowrap"
                         >
                             <Plus className="w-4 h-4" />
@@ -697,18 +1163,14 @@ export default function DevicesModule({ section = 'mobiles' }) {
                 <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white border-2 border-slate-300/80 rounded-xl">
                     <button
                         onClick={() => setPrinterSubTab('printers')}
-                        className={`px-4 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${printerSubTab === 'printers'
-                                ? 'bg-[#0B192C] text-white'
-                                : 'text-slate-600 hover:bg-[#EEF4FB]'
+                        className={`px-4 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${printerSubTab === 'printers' ? 'bg-[#0B192C] text-white' : 'text-slate-600 hover:bg-[#EEF4FB]'
                             }`}
                     >
                         Impresoras de oficina y Zebra ({printers.length})
                     </button>
                     <button
                         onClick={() => setPrinterSubTab('pins')}
-                        className={`px-4 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${printerSubTab === 'pins'
-                                ? 'bg-[#0B192C] text-white'
-                                : 'text-slate-600 hover:bg-[#EEF4FB]'
+                        className={`px-4 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${printerSubTab === 'pins' ? 'bg-[#0B192C] text-white' : 'text-slate-600 hover:bg-[#EEF4FB]'
                             }`}
                     >
                         PINs de impresión y reciclaje ({pins.length})
@@ -726,9 +1188,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                             <button
                                 key={f.id}
                                 onClick={() => setPrinterFilter(f.id)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${printerFilter === f.id
-                                        ? 'bg-[#0B192C] text-white'
-                                        : 'text-slate-600 hover:bg-slate-100'
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${printerFilter === f.id ? 'bg-[#1D4ED8] text-white' : 'text-slate-600 hover:bg-[#EEF4FB]'
                                     }`}
                             >
                                 {f.label}
@@ -746,9 +1206,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                             <button
                                 key={f.id}
                                 onClick={() => setPinFilter(f.id)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${pinFilter === f.id
-                                        ? 'bg-[#0B192C] text-white'
-                                        : 'text-slate-600 hover:bg-slate-100'
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${pinFilter === f.id ? 'bg-[#1D4ED8] text-white' : 'text-slate-600 hover:bg-[#EEF4FB]'
                                     }`}
                             >
                                 {f.label}
@@ -760,68 +1218,84 @@ export default function DevicesModule({ section = 'mobiles' }) {
 
             {printerSubTab === 'printers' ? (
                 <div className="space-y-4">
-                    {filteredPrinters.map((prn) => (
-                        <div
-                            key={prn.id}
-                            className="bg-white border-2 border-slate-300/90 hover:border-blue-400 rounded-xl shadow-xs overflow-hidden"
-                        >
-                            <div className="bg-[#0B192C] text-white px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                                <div className="flex items-center gap-3.5">
-                                    <div className="w-10 h-10 rounded-lg bg-blue-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 shrink-0">
-                                        <Printer className="w-5 h-5" />
-                                    </div>
-                                    <div>
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-mono text-base font-bold text-white">{prn.name}</span>
-                                            <span className="text-xs text-sky-300">
-                                                · {prn.printer_category === 'ZEBRA' ? 'Etiquetadora Zebra' : 'Impresora estándar'} · {prn.brand} {prn.model}
-                                            </span>
-                                        </div>
-                                        <div className="text-xs text-slate-300 font-mono mt-0.5">
-                                            Serie: <strong className="text-white">{prn.serial_number}</strong> · IP:{' '}
-                                            <strong className="text-emerald-300">{prn.ip_address || 'Sin IP'}</strong>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                    <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20 text-xs font-bold text-sky-200">
-                                        {prn.ownership_type === 'RENTED' ? 'Equipo rentado' : 'Equipo propio'}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 bg-white text-xs">
-                                <div className="p-3.5 rounded-xl bg-[#F4F8FD] border border-blue-200/80 space-y-1">
-                                    <span className="text-slate-500 block">Planta y departamento:</span>
-                                    <strong className="text-[#0B192C] text-sm">
-                                        {prn.plant_name} · {prn.department_name || 'General'}
-                                    </strong>
-                                    <div className="text-slate-600">
-                                        Servidor de impresión: <strong>{prn.print_server || 'Directo IP'}</strong>
-                                    </div>
-                                </div>
-
-                                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-1">
-                                    <span className="text-slate-500 block">Consumible (tóner o ribbon):</span>
-                                    <strong className="text-slate-900 text-sm">
-                                        {prn.cartridge_or_ribbon || 'Estándar'}
-                                    </strong>
-                                    <div className="text-slate-600">
-                                        Modo de color: <strong>{prn.is_color ? 'Impresión a color' : 'Blanco y negro / térmico'}</strong>
-                                    </div>
-                                </div>
-
-                                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-1">
-                                    <span className="text-slate-500 block">Especificación técnica:</span>
-                                    <strong className="text-slate-900 text-sm">
-                                        {prn.printer_category === 'ZEBRA' ? `Resolución cabezal: ${prn.dpi || 203} DPI` : 'Impresora láser / red'}
-                                    </strong>
-                                    <div className="text-slate-600">{prn.comments || 'Operando con normalidad'}</div>
-                                </div>
-                            </div>
+                    {filteredPrinters.length === 0 ? (
+                        <div className="bg-white border-2 border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
+                            No se encontraron impresoras con ese criterio.
                         </div>
-                    ))}
+                    ) : (
+                        filteredPrinters.map((prn) => (
+                            <div
+                                key={prn.id}
+                                className="bg-white border-2 border-slate-300/90 hover:border-blue-400 rounded-xl shadow-xs overflow-hidden"
+                            >
+                                <div className="bg-[#0B192C] text-white px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                    <div className="flex items-center gap-3.5">
+                                        <div className="w-10 h-10 rounded-lg bg-blue-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 shrink-0">
+                                            <Printer className="w-5 h-5" />
+                                        </div>
+                                        <div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-mono text-base font-bold text-white">{prn.name}</span>
+                                                <span className="text-xs text-sky-300">
+                                                    · {prn.printer_category === 'ZEBRA' ? 'Etiquetadora Zebra' : 'Impresora estándar'} · {prn.brand} {prn.model}
+                                                </span>
+                                            </div>
+                                            <div className="text-xs text-slate-300 font-mono mt-0.5">
+                                                Serie: <strong className="text-white">{prn.serial_number}</strong> · IP:{' '}
+                                                <strong className="text-emerald-300">{prn.ip_address || 'Sin IP'}</strong>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20 text-xs font-bold text-emerald-300">
+                                            {getStatusLabel(prn.status)}
+                                        </span>
+                                        <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20 text-xs font-bold text-sky-200">
+                                            {prn.ownership_type === 'RENTED' ? 'Equipo rentado' : 'Equipo propio'}
+                                        </span>
+                                        <button
+                                            onClick={() => handleOpenEditPrinter(prn)}
+                                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-blue-600 text-white text-xs font-bold active:scale-95 transition-all cursor-pointer"
+                                        >
+                                            <Pencil className="w-3.5 h-3.5" />
+                                            Editar
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4 bg-white text-xs">
+                                    <div className="p-3.5 rounded-xl bg-[#F4F8FD] border border-blue-200/80 space-y-1">
+                                        <span className="text-slate-500 block">Planta y departamento:</span>
+                                        <strong className="text-[#0B192C] text-sm">
+                                            {prn.plant_name} · {prn.department_name || 'General'}
+                                        </strong>
+                                        <div className="text-slate-600">
+                                            Servidor de impresión: <strong>{prn.print_server || 'Directo IP'}</strong>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-1">
+                                        <span className="text-slate-500 block">Consumible (tóner o ribbon):</span>
+                                        <strong className="text-slate-900 text-sm">
+                                            {prn.cartridge_or_ribbon || 'Estándar'}
+                                        </strong>
+                                        <div className="text-slate-600">
+                                            Modo de color: <strong>{prn.is_color ? 'Impresión a color' : 'Blanco y negro / térmico'}</strong>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-1">
+                                        <span className="text-slate-500 block">Especificación técnica:</span>
+                                        <strong className="text-slate-900 text-sm">
+                                            {prn.printer_category === 'ZEBRA' ? `Resolución cabezal: ${prn.dpi || 203} DPI` : 'Impresora láser / red'}
+                                        </strong>
+                                        <div className="text-slate-600">{prn.comments || 'Operando con normalidad'}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        ))
+                    )}
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -830,7 +1304,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                             key={pin.id}
                             className="bg-white border-2 border-slate-300/90 hover:border-blue-400 rounded-xl shadow-xs overflow-hidden"
                         >
-                            <div className="bg-[#0B192C] text-white px-5 py-3.5 flex items-center justify-between gap-3">
+                            <div className="bg-[#0B192C] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-3">
                                     <div className="w-10 h-10 rounded-lg bg-blue-500/20 border border-sky-400/40 flex items-center justify-center font-mono font-bold text-sky-300 text-sm">
                                         PIN
@@ -843,15 +1317,21 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-2">
-                                    <span
-                                        className={`px-3 py-1 rounded-lg text-xs font-bold ${pin.status === 'AVAILABLE'
-                                                ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
-                                                : 'bg-white/10 border border-white/20 text-sky-200'
-                                            }`}
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                        onClick={() => handleOpenEditPin(pin)}
+                                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold cursor-pointer"
                                     >
-                                        {pin.status === 'AVAILABLE' ? 'Disponible para reciclar' : 'Asignado'}
-                                    </span>
+                                        <Pencil className="w-3.5 h-3.5" />
+                                        Editar
+                                    </button>
+
+                                    <button
+                                        onClick={() => handleOpenPinHistory(pin)}
+                                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-200 text-xs font-bold cursor-pointer"
+                                    >
+                                        <History className="w-3.5 h-3.5" />
+                                    </button>
 
                                     <button
                                         onClick={() => {
@@ -860,7 +1340,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                                 new_employee_id: '',
                                                 allow_color_p2: Boolean(pin.allow_color_p2),
                                                 allow_color_p3: Boolean(pin.allow_color_p3),
-                                                notes: '',
+                                                notes: pin.notes || '',
                                             });
                                         }}
                                         className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-bold active:scale-95 transition-all cursor-pointer"
@@ -872,6 +1352,10 @@ export default function DevicesModule({ section = 'mobiles' }) {
 
                             <div className="p-4 bg-white space-y-2.5 text-xs">
                                 <div className="flex justify-between py-1 border-b border-slate-100">
+                                    <span className="text-slate-500">Estado:</span>
+                                    <strong className="text-[#1D4ED8]">{getStatusLabel(pin.status)}</strong>
+                                </div>
+                                <div className="flex justify-between py-1 border-b border-slate-100">
                                     <span className="text-slate-500">Usuario asignado actual:</span>
                                     <strong className="text-[#0B192C]">
                                         {pin.current_employee_name || 'Ninguno (libre)'}
@@ -881,44 +1365,56 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     <span className="text-slate-500">Ex-usuario anterior del PIN:</span>
                                     <strong className="text-slate-700">{pin.last_ex_user_name || 'Sin historial previo'}</strong>
                                 </div>
-                                <div className="flex items-center gap-2 pt-1">
+                                <div className="flex flex-wrap items-center gap-2 pt-1">
                                     <span
-                                        className={`px-2.5 py-1 rounded-md font-bold ${pin.allow_color_p2
-                                                ? 'bg-blue-100 text-[#1D4ED8]'
-                                                : 'bg-slate-100 text-slate-500'
+                                        className={`px-2.5 py-1 rounded-md font-bold ${pin.allow_color_p2 ? 'bg-blue-100 text-[#1D4ED8]' : 'bg-slate-100 text-slate-500'
                                             }`}
                                     >
                                         Color Planta 2: {pin.allow_color_p2 ? 'Sí' : 'No'}
                                     </span>
                                     <span
-                                        className={`px-2.5 py-1 rounded-md font-bold ${pin.allow_color_p3
-                                                ? 'bg-blue-100 text-[#1D4ED8]'
-                                                : 'bg-slate-100 text-slate-500'
+                                        className={`px-2.5 py-1 rounded-md font-bold ${pin.allow_color_p3 ? 'bg-blue-100 text-[#1D4ED8]' : 'bg-slate-100 text-slate-500'
                                             }`}
                                     >
                                         Color Planta 3: {pin.allow_color_p3 ? 'Sí' : 'No'}
                                     </span>
                                 </div>
+                                {pin.notes && (
+                                    <div className="text-slate-600 pt-1">
+                                        <strong>Notas:</strong> {pin.notes}
+                                    </div>
+                                )}
                             </div>
                         </div>
                     ))}
                 </div>
             )}
 
-            {showPrinterModal && isAdmin && (
+            {showPrinterModal && (editingPrinterId !== null || isAdmin) && (
                 <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
-                    <div className="bg-white border-2 border-blue-200 rounded-xl max-w-xl w-full p-6 shadow-xl">
+                    <div className="bg-white border-2 border-blue-200 rounded-xl max-w-2xl w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
                         <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
-                            <h3 className="text-base font-bold text-[#0B192C]">Registrar nueva impresora o Zebra</h3>
+                            <h3 className="text-base font-bold text-[#0B192C]">
+                                {editingPrinterId ? 'Editar impresora o Zebra' : 'Registrar nueva impresora o Zebra'}
+                            </h3>
                             <button
-                                onClick={() => setShowPrinterModal(false)}
+                                onClick={() => {
+                                    setShowPrinterModal(false);
+                                    setEditingPrinterId(null);
+                                }}
                                 className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleCreatePrinter} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                        {formError && (
+                            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                                {formError}
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSavePrinter} className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                             <div>
                                 <label className="block font-semibold text-slate-700 mb-1">Categoría *</label>
                                 <select
@@ -938,8 +1434,39 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     value={printerForm.name}
                                     onChange={(e) => setPrinterForm({ ...printerForm, name: e.target.value })}
                                     placeholder="Ej. IMP-P2-RH"
-                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
                                 />
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Planta *</label>
+                                <select
+                                    value={printerForm.plant_id}
+                                    onChange={(e) => setPrinterForm({ ...printerForm, plant_id: Number(e.target.value) })}
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                >
+                                    {plants.map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                            {p.name} ({p.city})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Departamento</label>
+                                <select
+                                    value={printerForm.department_id}
+                                    onChange={(e) => setPrinterForm({ ...printerForm, department_id: e.target.value })}
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                >
+                                    <option value="">-- General / sin área --</option>
+                                    {departments.map((d) => (
+                                        <option key={d.id} value={d.id}>
+                                            {d.name}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
 
                             <div>
@@ -948,6 +1475,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     required
                                     value={printerForm.brand}
                                     onChange={(e) => setPrinterForm({ ...printerForm, brand: e.target.value })}
+                                    placeholder="Ricoh, HP, Zebra..."
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
                                 />
                             </div>
@@ -958,6 +1486,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     required
                                     value={printerForm.model}
                                     onChange={(e) => setPrinterForm({ ...printerForm, model: e.target.value })}
+                                    placeholder="Ej. IM C3000 / ZT411"
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
                                 />
                             </div>
@@ -968,7 +1497,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     required
                                     value={printerForm.serial_number}
                                     onChange={(e) => setPrinterForm({ ...printerForm, serial_number: e.target.value })}
-                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
                                 />
                             </div>
 
@@ -978,6 +1507,87 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     value={printerForm.ip_address}
                                     onChange={(e) => setPrinterForm({ ...printerForm, ip_address: e.target.value })}
                                     placeholder="192.168.10.50"
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Servidor de impresión</label>
+                                <input
+                                    value={printerForm.print_server}
+                                    onChange={(e) => setPrinterForm({ ...printerForm, print_server: e.target.value })}
+                                    placeholder="Ej. SRV-PRINT-MX"
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Consumible (cartucho / tóner / ribbon)</label>
+                                <input
+                                    value={printerForm.cartridge_or_ribbon}
+                                    onChange={(e) => setPrinterForm({ ...printerForm, cartridge_or_ribbon: e.target.value })}
+                                    placeholder="Ej. Tóner IM C3000 / Ribbon 110mm"
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Tipo de propiedad</label>
+                                <select
+                                    value={printerForm.ownership_type}
+                                    onChange={(e) => setPrinterForm({ ...printerForm, ownership_type: e.target.value })}
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                >
+                                    <option value="OWNED">Equipo propio (OWNED)</option>
+                                    <option value="RENTED">Equipo rentado (RENTED)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Resolución DPI (Zebra)</label>
+                                <input
+                                    type="number"
+                                    value={printerForm.dpi}
+                                    onChange={(e) => setPrinterForm({ ...printerForm, dpi: e.target.value })}
+                                    placeholder="Ej. 203, 300, 600"
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Estado operativo</label>
+                                <select
+                                    value={printerForm.status}
+                                    onChange={(e) => setPrinterForm({ ...printerForm, status: e.target.value })}
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                >
+                                    <option value="ACTIVE">Activa</option>
+                                    <option value="IT_ROOM">En almacén (IT ROOM)</option>
+                                    <option value="MAINTENANCE">En mantenimiento</option>
+                                    <option value="BROKEN">Dañada</option>
+                                    <option value="FOR_DESTRUCTION">Para destrucción</option>
+                                </select>
+                            </div>
+
+                            <div className="flex items-center pt-5">
+                                <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={printerForm.is_color}
+                                        onChange={(e) => setPrinterForm({ ...printerForm, is_color: e.target.checked })}
+                                        className="w-4 h-4 accent-[#1D4ED8]"
+                                    />
+                                    <span>¿Imprime a color?</span>
+                                </label>
+                            </div>
+
+                            <div className="sm:col-span-2">
+                                <label className="block font-semibold text-slate-700 mb-1">Comentarios u observaciones</label>
+                                <textarea
+                                    rows={2}
+                                    value={printerForm.comments}
+                                    onChange={(e) => setPrinterForm({ ...printerForm, comments: e.target.value })}
+                                    placeholder="Ubicación física, proveedor de renta, detalles..."
                                     className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
                                 />
                             </div>
@@ -985,7 +1595,10 @@ export default function DevicesModule({ section = 'mobiles' }) {
                             <div className="sm:col-span-2 flex justify-end gap-3 pt-3 border-t border-slate-200">
                                 <button
                                     type="button"
-                                    onClick={() => setShowPrinterModal(false)}
+                                    onClick={() => {
+                                        setShowPrinterModal(false);
+                                        setEditingPrinterId(null);
+                                    }}
                                     className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer"
                                 >
                                     Cancelar
@@ -994,7 +1607,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     type="submit"
                                     className="px-5 py-2 rounded-lg bg-[#1D4ED8] text-white font-semibold cursor-pointer"
                                 >
-                                    Guardar impresora
+                                    {editingPrinterId ? 'Guardar cambios' : 'Guardar impresora'}
                                 </button>
                             </div>
                         </form>
@@ -1004,30 +1617,89 @@ export default function DevicesModule({ section = 'mobiles' }) {
 
             {showPinModal && (
                 <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
-                    <div className="bg-white border-2 border-blue-200 rounded-xl max-w-md w-full p-6 shadow-xl">
+                    <div className="bg-white border-2 border-blue-200 rounded-xl max-w-lg w-full p-6 shadow-xl">
                         <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
-                            <h3 className="text-base font-bold text-[#0B192C]">Registrar nuevo código PIN</h3>
+                            <h3 className="text-base font-bold text-[#0B192C]">
+                                {editingPinId ? `Editar código PIN: ${pinForm.pin_code}` : 'Registrar nuevo código PIN'}
+                            </h3>
                             <button
-                                onClick={() => setShowPinModal(false)}
+                                onClick={() => {
+                                    setShowPinModal(false);
+                                    setEditingPinId(null);
+                                }}
                                 className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
                             >
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleCreatePin} className="space-y-4 text-xs">
-                            <div>
-                                <label className="block font-semibold text-slate-700 mb-1">Código PIN *</label>
-                                <input
-                                    required
-                                    value={pinForm.pin_code}
-                                    onChange={(e) => setPinForm({ ...pinForm, pin_code: e.target.value })}
-                                    placeholder="Ej. 5920"
-                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
-                                />
+                        {formError && (
+                            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                                {formError}
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSavePin} className="space-y-4 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Código PIN *</label>
+                                    <input
+                                        required
+                                        value={pinForm.pin_code}
+                                        onChange={(e) => setPinForm({ ...pinForm, pin_code: e.target.value })}
+                                        placeholder="Ej. 5920"
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg font-mono"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Planta *</label>
+                                    <select
+                                        value={pinForm.plant_id}
+                                        onChange={(e) => setPinForm({ ...pinForm, plant_id: Number(e.target.value) })}
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                    >
+                                        {plants.map((p) => (
+                                            <option key={p.id} value={p.id}>
+                                                {p.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Empleado asignado (opcional)</label>
+                                    <select
+                                        value={pinForm.current_employee_id}
+                                        onChange={(e) => setPinForm({ ...pinForm, current_employee_id: e.target.value })}
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                    >
+                                        <option value="">-- Libre (disponible) --</option>
+                                        {employees.map((emp) => (
+                                            <option key={emp.id} value={emp.id}>
+                                                {emp.full_name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block font-semibold text-slate-700 mb-1">Estado del PIN</label>
+                                    <select
+                                        value={pinForm.status}
+                                        onChange={(e) => setPinForm({ ...pinForm, status: e.target.value })}
+                                        className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg bg-white"
+                                    >
+                                        <option value="AVAILABLE">Disponible para reciclar</option>
+                                        <option value="ASSIGNED">Asignado</option>
+                                        <option value="DISABLED">Deshabilitado</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="space-y-2 p-3 rounded-lg bg-[#F4F8FD] border border-blue-200">
                                 <label className="flex items-center gap-2 cursor-pointer">
                                     <input
                                         type="checkbox"
@@ -1048,10 +1720,24 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                 </label>
                             </div>
 
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Notas</label>
+                                <textarea
+                                    rows={2}
+                                    value={pinForm.notes}
+                                    onChange={(e) => setPinForm({ ...pinForm, notes: e.target.value })}
+                                    placeholder="Observaciones sobre permisos de impresión..."
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                />
+                            </div>
+
                             <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
                                 <button
                                     type="button"
-                                    onClick={() => setShowPinModal(false)}
+                                    onClick={() => {
+                                        setShowPinModal(false);
+                                        setEditingPinId(null);
+                                    }}
                                     className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold cursor-pointer"
                                 >
                                     Cancelar
@@ -1060,7 +1746,7 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                     type="submit"
                                     className="px-5 py-2 rounded-lg bg-[#1D4ED8] text-white font-semibold cursor-pointer"
                                 >
-                                    Guardar PIN
+                                    {editingPinId ? 'Guardar cambios' : 'Guardar PIN'}
                                 </button>
                             </div>
                         </form>
@@ -1101,6 +1787,37 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                 </select>
                             </div>
 
+                            <div className="space-y-2 p-3 rounded-lg bg-[#F4F8FD] border border-blue-200">
+                                <label className="flex items-center gap-2 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={assignPinForm.allow_color_p2}
+                                        onChange={(e) => setAssignPinForm({ ...assignPinForm, allow_color_p2: e.target.checked })}
+                                        className="w-4 h-4 accent-[#1D4ED8]"
+                                    />
+                                    <span>Permitir color en Planta 2</span>
+                                </label>
+                                <label className="flex items-center gap-2 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={assignPinForm.allow_color_p3}
+                                        onChange={(e) => setAssignPinForm({ ...assignPinForm, allow_color_p3: e.target.checked })}
+                                        className="w-4 h-4 accent-[#1D4ED8]"
+                                    />
+                                    <span>Permitir color en Planta 3</span>
+                                </label>
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1">Notas</label>
+                                <input
+                                    value={assignPinForm.notes}
+                                    onChange={(e) => setAssignPinForm({ ...assignPinForm, notes: e.target.value })}
+                                    placeholder="Autorización de color o comentarios..."
+                                    className="w-full px-3 py-2 border-2 border-slate-300 rounded-lg"
+                                />
+                            </div>
+
                             <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
                                 <button
                                     type="button"
@@ -1117,6 +1834,47 @@ export default function DevicesModule({ section = 'mobiles' }) {
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {historyPinItem && (
+                <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4">
+                    <div className="bg-white border-2 border-blue-200 rounded-xl max-w-xl w-full p-6 shadow-xl">
+                        <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+                            <h3 className="text-base font-bold text-[#0B192C]">
+                                Historial del PIN: {historyPinItem.pin_code}
+                            </h3>
+                            <button
+                                onClick={() => setHistoryPinItem(null)}
+                                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="space-y-2.5 max-h-80 overflow-y-auto text-xs">
+                            {pinHistory.length === 0 ? (
+                                <p className="text-slate-500 py-4 text-center">Sin historial de asignaciones registrado.</p>
+                            ) : (
+                                pinHistory.map((h) => (
+                                    <div
+                                        key={h.id}
+                                        className={`p-3.5 rounded-xl border-2 flex items-center justify-between ${h.is_current ? 'bg-[#F0F7FF] border-blue-300' : 'bg-slate-50 border-slate-200'
+                                            }`}
+                                    >
+                                        <div>
+                                            <div className="font-bold text-[#0B192C]">{h.employee_name}</div>
+                                            <div className="font-mono text-slate-600 mt-0.5">
+                                                Asignado: {String(h.assigned_date).split('T')[0]}
+                                                {h.released_date ? ` → Liberado: ${String(h.released_date).split('T')[0]}` : ' → Actual'}
+                                            </div>
+                                        </div>
+                                        <span className="font-bold text-[#1D4ED8]">{h.is_current ? 'Actual' : 'Anterior'}</span>
+                                    </div>
+                                ))
+                            )}
+                        </div>
                     </div>
                 </div>
             )}
